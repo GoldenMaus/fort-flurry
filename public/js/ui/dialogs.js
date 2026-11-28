@@ -1,6 +1,7 @@
 // Everything that sits on top of a screen. The stack owns focus: while any dialog is open the
 // layers behind it are inert, Tab cycles inside the top dialog, and closing hands focus back.
 import { MODE, MODE_NAME } from '../../shared/schema.js';
+import { IN_APP } from '../native.js';
 import { el } from './dom.js';
 import { ICON } from './art.js';
 import { CONTROLS, ERROR_ACTION, ERROR_COPY, MODE_BLURB, PREMISE, ROUND_STEPS } from './copy.js';
@@ -309,7 +310,7 @@ function controlsPage(mode) {
       type: 'button', class: 'seg-btn', role: 'radio', 'aria-checked': 'false', text, dataset: { device }, on: { click: () => render(device) },
     })));
   render(mode);
-  const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  const iphone = /iPhone|iPod/.test(navigator.userAgent) && !IN_APP;
   return el('div', { class: 'howto-page' }, seg, list,
     iphone ? el('p', { class: 'howto-note', id: 'iphone-note', text: 'On iPhone, Add to Home Screen gives full screen.' }) : null);
 }

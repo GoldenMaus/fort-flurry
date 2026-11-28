@@ -1,6 +1,7 @@
 // The interface root. Owns the screens, the dialog stack and the HUD, and turns input events into
 // session commands. It decides nothing about the app's flow: main.js listens for what it emits.
 import { CMD, PHASE } from '../../shared/schema.js';
+import { IN_APP, WEB_HOME } from '../native.js';
 import { Emitter, el } from './dom.js';
 import { Prefs } from './store.js';
 import { SCENE_SVG } from './art.js';
@@ -283,7 +284,7 @@ export class UI extends Emitter {
   }
 
   inviteLink(code) {
-    const base = this.inviteBase ?? `${location.origin}${location.pathname}`;
+    const base = this.inviteBase ?? (IN_APP ? WEB_HOME : `${location.origin}${location.pathname}`);
     return `${base}?join=${code}`;
   }
 

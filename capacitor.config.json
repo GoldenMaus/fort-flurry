@@ -1,0 +1,11 @@
+{
+  "appId": "com.goldenmaus.fortflurry",
+  "appName": "Fort Flurry",
+  "webDir": "www",
+  "backgroundColor": "#4f63ad",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#4f63ad"
+  }
+}

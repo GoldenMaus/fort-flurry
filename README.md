@@ -39,6 +39,10 @@ Three maps: Maple Court, Wobble Pond and Recess Yard, plus the Corner Lot for Cl
 | Menu | Esc | Start | Menu button |
 | Mute | M | Menu | Menu |
 
+## iPhone and iPad app
+
+The game can also ship as an iOS app built with Capacitor. The step-by-step guide, from installing Xcode to publishing on the App Store, is in [docs/IOS.md](docs/IOS.md).
+
 ## Run it yourself
 
 The `public/` folder is the whole game. Any static web host can serve it, and matches then run peer to peer through the public PeerJS broker. A small Node server is included if you would rather host matches centrally:
