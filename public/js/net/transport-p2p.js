@@ -1,11 +1,11 @@
-// P2P over the PeerJS cloud broker: the primary deployment. The broker only introduces
-// peers; once a data channel is up it is not needed, so nothing here may treat a broker
-// problem as a game problem. PeerJS is loaded on first use and never in the worker.
+// P2P over the PeerJS broker that net.json names: the primary deployment. The broker only
+// introduces peers; once a data channel is up it is not needed, so nothing here may treat a
+// broker problem as a game problem. PeerJS is loaded on first use and never in the worker.
 import { BIN, CLOSE, ERR, MSG } from '../../shared/schema.js';
 import { MAX_INBOUND_BYTES, MAX_PLAYERS, P2P_ID_PREFIX } from '../../shared/constants.js';
 import { ChunkAssembler, SEND, chunkMessage, makeRoomCode, sendVerdict } from '../../shared/protocol.js';
 import { HostWorker, LOCAL_CONN } from './transport-local.js';
-import { RELAY_ICE_SERVERS } from './relays.js';
+import { loadNetSettings } from './net-settings.js';
 import { IN_APP } from '../native.js';
 
 const PEER_OPEN_TIMEOUT_MS = 10000;
@@ -40,15 +40,17 @@ export async function loadPeerJs() {
   return peerLib;
 }
 
-// PeerJS's bundled TURN relay is gone (its hosts no longer resolve), so only its STUN server is
-// kept from its defaults. Relays come from relays.js.
-function peerOptions(util) {
+// `net` comes from loadNetSettings(): the broker (host, port, path, secure, key) and the relays,
+// from net.json or the bundled values. PeerJS's bundled TURN relay is gone (its hosts no longer
+// resolve), so only its STUN server is kept from its defaults.
+export function peerOptions(util, net) {
   const stun = util.defaultConfig.iceServers.filter((s) => [].concat(s.urls).every((u) => u.startsWith('stun:')));
   return {
     debug: 0,
+    ...net.broker,
     config: {
       ...util.defaultConfig,
-      iceServers: [...stun, { urls: 'stun:stun.cloudflare.com:3478' }, ...RELAY_ICE_SERVERS],
+      iceServers: [...stun, { urls: 'stun:stun.cloudflare.com:3478' }, ...net.relays],
       ...configOverride,
     },
   };
@@ -84,7 +86,7 @@ export class P2PClientTransport {
   }
 
   async connect() {
-    const { Peer, util } = await loadPeerJs();
+    const [{ Peer, util }, net] = await Promise.all([loadPeerJs(), loadNetSettings()]);
     if (this.gone) throw { code: ERR.NET, msg: 'Closed' };
     await new Promise((resolve, reject) => {
       let settled = false;
@@ -106,7 +108,7 @@ export class P2PClientTransport {
       deadline = setTimeout(() => fail(ERR.TIMEOUT, 'The room did not answer'), CONNECT_DEADLINE_MS);
       openDeadline = setTimeout(() => fail(ERR.NET, 'Could not reach the broker'), PEER_OPEN_TIMEOUT_MS);
 
-      const peer = new Peer(peerOptions(util));
+      const peer = new Peer(peerOptions(util, net));
       this.peer = peer;
       peer.on('error', (err) => {
         // After the channel is up the broker no longer matters, and a dying broker
@@ -207,22 +209,22 @@ export class P2PHostTransport {
   }
 
   async connect() {
-    const lib = await loadPeerJs();
+    const [lib, net] = await Promise.all([loadPeerJs(), loadNetSettings()]);
     const giveUpAt = performance.now() + CONNECT_DEADLINE_MS;
     for (let i = 0; i < HOST_CODE_TRIES; i++) {
       if (this.gone) throw { code: ERR.NET, msg: 'Closed' };
       const code = makeRoomCode(Math.random);
-      if (await this._claim(lib, code, giveUpAt)) return;
+      if (await this._claim(lib, net, code, giveUpAt)) return;
     }
     throw { code: ERR.NET, msg: 'Could not find a free room code' };
   }
 
   // Resolves true once the broker has given us this code, false if the code was taken.
   // A Peer that gets unavailable-id has already destroyed itself.
-  _claim({ Peer, util }, code, giveUpAt) {
+  _claim({ Peer, util }, net, code, giveUpAt) {
     return new Promise((resolve, reject) => {
       let settled = false;
-      const peer = new Peer(P2P_ID_PREFIX + code, peerOptions(util));
+      const peer = new Peer(P2P_ID_PREFIX + code, peerOptions(util, net));
       const settle = () => {
         settled = true;
         this.abortClaim = null;

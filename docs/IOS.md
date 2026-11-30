@@ -103,7 +103,9 @@ A change to any of those is a change for app players too, even without a version
 3. Merge into `main` and press **Release** within the same hour.
 4. Anyone who hasn't updated yet gets a message that names the side that has to update (SPEC 11.2).
 
-Never change the room code format or the `P2P_ID_PREFIX`, or older builds can't find any room at all. `test/app.test.mjs` pins them.
+Never change the room code format or the `P2P_ID_PREFIX`, or older builds can't find any room at all. Never move or rename `public/net.json` or its keys either, or older builds lose their way to the online services. `test/app.test.mjs` pins them.
+
+**When an online service moves or shuts down:** the PeerJS broker and the TURN relay are named in `public/net.json`, and every build reads that file from the website when it hosts or joins, installed apps included. So a dead service is swapped on the website alone: change the file, change the same values in its bundled fallback (`public/js/net/relays.js`, or `BUNDLED_BROKER` in `public/js/net/net-settings.js`; `npm test` checks the two match), update the services list in `public/privacy.html`, and merge into `main`. App players pick it up at the first Host or Join after the app next starts, with no App Store update. The fallback only reaches them with the next app update; it is what a device uses when it can't read the file. Such a device stays on its bundled broker, so switch brokers once the old one is gone: while it still answers, rooms split between the two.
 
 ## The app icon
 

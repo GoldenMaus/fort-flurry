@@ -1,0 +1,17 @@
+{
+  "about": "The online services Fort Flurry uses. Installed apps read this file from the website for as long as they live, so keep its address and shape (docs/SPEC.md 11.5).",
+  "broker": {
+    "host": "0.peerjs.com",
+    "port": 443,
+    "path": "/",
+    "secure": true,
+    "key": "peerjs"
+  },
+  "relays": [
+    {
+      "urls": ["turn:free.expressturn.com:3478", "turn:free.expressturn.com:3478?transport=tcp"],
+      "username": "000000002109943715",
+      "credential": "CIG75fpSNPuU+wzbXq75h7p1UrU="
+    }
+  ]
+}

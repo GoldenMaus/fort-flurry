@@ -889,26 +889,71 @@ async function p2pStage(st, browser) {
   const pages = await startStatic(STATIC_PORT, '/fort-flurry');
   let A;
   let B;
+  let C;
+  let D;
   try {
     await st.check('as shipped on a sub-path like GitHub Pages: P2P works and the console stays spotless', async () => {
+      const netReads = [];
+      const watchNetFile = (page) => page.on('response', (r) => {
+        if (r.url().split('?')[0].endsWith('/net.json')) netReads.push(`${page.label} ${r.status()} ${r.url()}`);
+      });
       A = await openPage(browser, pages.url, 'pagesHost', st.problems);
+      watchNetFile(A);
       await until('the network check', 5000, () => A.evaluate(() => window.__ff.app.netMode === 'p2p'));
       const code = await hostRoom(A);
       const link = await A.evaluate((c) => window.__ff.ui.inviteLink(c), code);
       expect(link === `${pages.url}?join=${code}`, `invite link ${link}`);
       B = await openPage(browser, link, 'pagesGuest', st.problems);
+      watchNetFile(B);
       await joinByInvite(B, code);
       await startMatch(A);
       await bothInMatch([A, B]);
       await wait(1500);
+      // Host and guest each read the online settings from the sub-path, the website's own copy.
+      for (const label of ['pagesHost', 'pagesGuest']) {
+        expect(netReads.includes(`${label} 200 ${pages.url}net.json`), `${label} net.json reads: ${netReads.join(', ') || 'none'}`);
+      }
       return link;
     });
+
+    await st.check('net.json picks the broker and relays, and a host that can\'t read it plays on the bundled ones', async () => {
+      const shipped = JSON.parse(readFileSync(join(ROOT, 'public', 'net.json'), 'utf8'));
+      const [relay] = shipped.relays;
+      // The same broker in capitals, which DNS ignores and PeerJS keeps as given, and the same relay
+      // split in two: easy to tell from the bundled values, and still a setup that works.
+      const custom = {
+        broker: { ...shipped.broker, host: shipped.broker.host.toUpperCase() },
+        relays: relay.urls.map((url) => ({ urls: [url], username: relay.username, credential: relay.credential })),
+        later: 'a key a newer file might add',
+      };
+      C = await openPage(browser, pages.url, 'netFileHost', st.problems);
+      await C.route('**/net.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(custom) }));
+      await hostRoom(C);
+      const used = await peerBuiltWith(C);
+      expect(used.host === custom.broker.host, `broker host ${used.host}`);
+      expect(JSON.stringify(used.relays) === JSON.stringify(custom.relays), `relays ${JSON.stringify(used.relays)}`);
+
+      // Offline for that one file: Chrome logs the failed read, and that line alone is excused.
+      const netFile = (m) => m.location().url.split('?')[0].endsWith('/net.json');
+      D = await openPage(browser, pages.url, 'noNetFileHost', st.problems, { allow: netFile });
+      await D.route('**/net.json', (route) => route.abort('internetdisconnected'));
+      await hostRoom(D);
+      const fallback = await peerBuiltWith(D);
+      expect(fallback.host === shipped.broker.host, `fallback broker host ${fallback.host}`);
+      expect(JSON.stringify(fallback.relays) === JSON.stringify(shipped.relays), `fallback relays ${JSON.stringify(fallback.relays)}`);
+    });
   } finally {
-    if (A) await closePage(A);
-    if (B) await closePage(B);
+    for (const page of [A, B, C, D]) if (page) await closePage(page);
     await pages.close();
   }
 }
+
+// What a P2P host's Peer was built with: the broker fields, and the TURN entries of its ICE servers.
+const peerBuiltWith = (page) => page.evaluate(() => {
+  const o = window.__ff.session.transport.peer.options;
+  const relays = o.config.iceServers.filter((s) => [].concat(s.urls).some((u) => u.startsWith('turn')));
+  return { host: o.host, port: o.port, path: o.path, secure: o.secure, key: o.key, relays };
+});
 
 // ---- every mode on every map -----------------------------------------------------------------
 
