@@ -1,0 +1,103 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Codex, Claude Code and others) working on Fort Flurry, a build-then-battle snowball game for up to 8 friends that runs in the browser. Live site: https://goldenmaus.github.io/fort-flurry/
+
+`docs/SPEC.md` is the design document and the contract between modules. Read its section 0 (ground rules) before your first change, and the section for whatever you are changing. If a change alters something SPEC describes, update SPEC in the same change.
+
+## Commands
+
+Node 20 or newer. The project often lives in a folder whose path has spaces, so quote paths in shell commands and scripts.
+
+| Command | What it does |
+|---|---|
+| `npm install` | Installs the server and test dependencies. The game in `public/` needs no install. |
+| `npm test` | The unit tests, Node only, in about 15 seconds. Run it before every commit; it must pass. |
+| `npm start` | The optional Node server on http://localhost:3000, which hosts matches centrally ("server mode"). `PORT`, `HOST` and `TRUST_PROXY=1` configure it. |
+| `npm run test:e2e` | Plays the whole game in real Google Chrome. A full run takes about 20 minutes, so run it in the background or run only the stages you need. |
+
+To play it locally:
+
+- **Server mode:** `npm start`, then open http://localhost:3000.
+- **Static site mode**, the way GitHub Pages runs it: serve `public/` with any static server, for example `python3 -m http.server 8000 --directory public`, then open http://localhost:8000. Multiplayer is peer to peer through the public PeerJS broker, so it needs the internet.
+- Solo works in both.
+
+### End-to-end tests
+
+Google Chrome must be installed: the tests use `playwright-core` with `channel: 'chrome'`, which never downloads a browser. Without Chrome, run `node test/e2e/run.mjs static unit`, the two stages that need no browser, and say which stages you could not run.
+
+Run chosen stages with `node test/e2e/run.mjs <stage ...>`, picked by what you touched:
+
+| Stage | What it covers |
+|---|---|
+| `static` | Every relative import names a real file and a real export, and the word placeholder never appears in capital letters. It reads every file in the folder, tracked or not. |
+| `unit` | `npm test`. |
+| `solo` | A solo Siege, from the title screen to the results. |
+| `server`, `p2p` | The same multiplayer script (joining, chat, reloads, Face-Off and Free-for-All). `server` runs it through `npm start`; `p2p` runs it over P2P from a sub-path, the way GitHub Pages serves the site, and needs the internet for the PeerJS broker. |
+| `matrix` | Every mode except Classic, on every map, with bots. |
+| `bosses` | Both bosses, on every map. |
+| `endings` | Losing, a dropped connection coming back, kicks, and Face-Off results. |
+| `world` | Every pickup, every action by hand, every foe kind, and Endless. |
+| `layout` | Phone, touch, gamepad, small laptop and 4K, resizing mid-match, and the dev pages. |
+
+- No stage plays Classic. Check Classic changes by hand, as well as with `test/classic.test.mjs`.
+- Any console error, uncaught page error or HTTP response of 400 or more fails the check that saw it (`openPage` in `test/e2e/lib.mjs`). Don't call `console.error` on a normal path, and don't request files that don't exist.
+- Screenshots go to `test/e2e/artifacts/`, which git ignores. A full run deletes that folder first, or the folder `E2E_ARTIFACTS` names instead, so only ever point `E2E_ARTIFACTS` at a folder of its own. `E2E_SERVER_PORT` (default 8110) and `E2E_STATIC_PORT` (default 8111) move the test servers.
+- Standalone network checks, which also need Chrome and the internet: `node test/p2p-chrome.mjs`, `node test/p2p-ui.mjs` and `node test/p2p-endgame.mjs`. `node test/p2p-ice-probe.mjs` diagnoses the machine rather than the game.
+
+## Layout
+
+| Path | What lives there |
+|---|---|
+| `public/` | The whole website, served as-is. GitHub Pages deploys this folder. |
+| `public/index.html` | The page shell. Its inline script shows a newer-browser message if the game never boots. |
+| `public/css/style.css` | All the styling, including Classic's `#hud.retro`. |
+| `public/api/info` | A static marker (`{"game":null}`) that answers the server probe on a static host without a 404. Keep it; the Node server answers `api/info` itself. |
+| `public/shared/` | The game rules, shared by every host. `game.js` is the authoritative simulation, `room.js` the lobby and match, `schema.js` the ids, enums and `PROTOCOL_VERSION`, `constants.js` the shared tuning numbers, `physics.js` collision, kid motion and the build rules, `protocol.js` the wire format and sanitizers, and `rng.js` the seeded randomness. `maps.js`, `cards.js`, `waves.js`, `flowfield.js` (foe pathfinding) and the `ai_*.js` bots, foes and bosses fill out the rest. A few numbers that only one module uses sit at the top of that module. |
+| `public/js/` | The browser client. `main.js` wires everything together; `input.js` handles keyboard and mouse, touch and gamepad. |
+| `public/js/net/` | `session.js` is the client netcode (prediction and interpolation), `hosting.js` picks solo, server or P2P, `host-worker.js` runs a Room in a Web Worker for solo and for a P2P host, `relays.js` lists the TURN relay, and the `transport-*.js` files carry the messages. |
+| `public/js/render/` | The canvas renderer and the world, character and icon art, all drawn in code. `retro.js` is Classic's pixel-art look. |
+| `public/js/ui/` | Screens, HUD, dialogs and chat. `art.js` has the logo, title scene and interface icons as SVG strings written in code. `copy.js` holds the error and deny messages, mode blurbs, award names and the How to Play controls. Other sentences SPEC fixes word for word live in the file that shows them, so search for the exact text before rewording it. |
+| `public/js/audio/` | Music and sound effects, all synthesized in code. |
+| `public/vendor/` | Vendored PeerJS. Don't edit it. |
+| `public/dev/` | Developer pages, left out of the deployed site. `ui-harness.html?scene=<name>` shows any screen without a running match; the render and sprite galleries and the sound board show the art and audio. |
+| `server/index.js` | The optional Node host for server mode. |
+| `test/` | `*.test.mjs` are the unit tests, and `fixtures/fake-game.js` is the stand-in Game the Room tests use. `e2e/` is the browser test runner. `p2p-chrome.mjs`, `p2p-ui.mjs`, `p2p-endgame.mjs` and `p2p-ice-probe.mjs` are the standalone network checks; `p2p-static.mjs` is the static server they and the e2e runner share, and `p2p-harness.html` is the page they drive. |
+| `docs/SPEC.md` | The design and module contracts. |
+
+Modes, with their ids from `schema.js`: Siege (`siege`, everyone together against waves and two bosses), Fort Face-Off (`fortwars`, team against team), Free-for-All (`ffa`) and Classic (`classic`, quick knockout duels). Maps: Maple Court (`court`), Wobble Pond (`pond`) and Recess Yard (`yard`), plus the Corner Lot (`lot`), which only Classic uses. Show mode and team names through `MODE_NAME` and `TEAM_NAME`, never as typed-in text.
+
+Adding a mode, map, structure, card, pickup or foe touches many files, and a missed one often fails quietly: a missing icon draws a snowflake, a missing sound falls back to a stock one or to silence, and an unknown map id becomes Maple Court. The commit that added Classic makes a good checklist (`git show --stat c5dedc4`, 23 files), and searching `public/` and `test/` for an existing id of the same kind finds the rest. Everything new must be visible and audible (SPEC section 14).
+
+## Rules
+
+- **Everything is original.** Names, characters, art, music, maps and text are all Fort Flurry's own. Don't copy or imitate any existing game, film, show or song. The game has no image, font or sound files: all art is drawn by code, all audio is synthesized by code, and text uses system font stacks. Nothing in the game is a snowplow, and Colonel Carrot is the only snowman.
+- **Banned words.** `test/originality.test.mjs` fails on any entry of its `BANNED` list (also in SPEC section 0) anywhere in `public/` (except `public/vendor/`), `server/` and `package.json`, comments included. It matches whole words in any case, even across a line break, and the list includes everyday words and phrases such as "brawl", "snow day" and "let it go". Check new text against it, and never shorten the list to make the test pass.
+- **No build step.** Plain JavaScript ES modules, served as-is. No TypeScript, bundler or framework. Named exports only, never default exports.
+- **Relative URLs only.** The site runs from a sub-path (`/fort-flurry/` on GitHub Pages), so any URL or import that starts with `/` breaks it.
+- **The live site is stricter than a Mac.** GitHub Pages treats `UI.js` and `ui.js` as different files and a Mac doesn't, so a wrong-case import passes every local test and breaks the site. The deploy deletes `public/dev/`, which the test servers still serve, so game code must never import from it. The browser baseline is Safari and iOS 16.4, Chrome 111 and Firefox 114, and the tests run only Chrome, so check newer JavaScript and CSS yourself: `Object.groupBy` and CSS nesting, for example, are too new.
+- **`public/shared/` runs everywhere:** in Node (the server and the tests), in a Web Worker in the host's browser (solo and P2P), and in every player's page (prediction, build previews and the wire format). It must not touch `window`, `document`, `process`, `fs`, `Buffer` or timers.
+- **The simulation is deterministic.** Never `Math.random()` or `Date.now()`. Game and AI code draw from the seeded `g.rng()`; Room uses the `now()` and `randomHex()` it is given, and tokens and seeds never come from `g.rng()`.
+- **`schema.js` and `constants.js` are contract files.** Import ids and numbers from them, never re-declare them. In `schema.js` only add entries, never renumber or rename one, because the numbers travel on the wire; in `constants.js` change values freely but never rename a key. 0 is a real value of `TEAM`, `ACTOR`, `BALL`, `STRUCT` and `PICKUP` (Team A, for example), so never truth-test them; compare explicitly, such as `!== null`.
+- **Player text is never markup.** Names and chat come from strangers, and the sanitizers keep `<` and `>`. Build DOM with `el()` from `public/js/ui/dom.js` or set `textContent`; never put player text in `innerHTML` (SPEC section 11.2).
+- **No new dependencies** without asking the user. At runtime the game uses `ws` on the server and the vendored PeerJS in the browser, nothing else.
+- **Kid-friendly tone.** Nobody dies: foes give up, and kids freeze and get thawed.
+- **Every input and screen size keeps working:** keyboard and mouse, touch and gamepad in a match, on screens from a phone in landscape to 4K. Title, Invite, Lobby and Results also have to work in portrait from 320×568 and in landscape down to 640×300 (SPEC section 11.3). When controls change, update SPEC section 11.1, `CONTROLS` in `public/js/ui/copy.js` (the in-game How to Play), the key names in `public/js/ui/tips.js`, the key labels in `public/js/ui/hud.js` and the table in `README.md`.
+- **The static site with P2P is the primary deployment** (SPEC section 0), so it comes first. Server mode must keep working too.
+
+## Netcode traps
+
+- The host runs the simulation at 30 ticks a second and sends a snapshot every second tick. Each client predicts its own kid with the same `stepKidMotion` (in `physics.js`) that the host uses, so movement rules go there. Host and client then agree, but only while they run the same build. Whatever motion reads has to reach the client too: kid `mods` are rebuilt in `session.js` `_applyMeta` from `meta.cards` and `meta.speedMul`, and a new motion timer needs `privateState` in `game.js`, `writeYou` and `readYou` in `protocol.js`, and the copy in `session.js` `_reconcile`. Motion code avoids `Math.hypot` and `Math.exp`, because browsers disagree on their last digits.
+- **Only ids travel on the wire.** Each side builds maps, cards, build rules and motion from its own copy of `public/shared/` (an unknown map id quietly becomes Maple Court), and the host drops a player after 3 messages or commands it doesn't understand (`room.js`). So a new or changed map, mode, card, structure, pickup, foe, message, command, motion or build rule, or a change to the records in `protocol.js`, makes old and new builds disagree.
+- **`PROTOCOL_VERSION`** in `public/shared/schema.js` must match, or the host refuses the player when they join. A change like those above should raise it, so mismatched builds get a clear refusal instead of a broken match, as Classic did. Ask the user first: the website is live within a minute of a push to `main` (open tabs keep the old build until they reload), but the iOS app only updates after App Store review, so a raise splits app players from website players until the app catches up. `test/classic.test.mjs` and SPEC section 2.4 state the number, so a raise updates both.
+- **Meta fields.** `test/sim.test.mjs` pins the exact top-level `meta` keys (`META_KEYS`) and the keys inside `ready`, `scores` and `colonels`. A new field goes there and into the Meta shape in SPEC section 7. Keep per-tick values out of meta: a test fails if a field changes on a quarter of ticks or more.
+- **Other tests pin exact lists too.** Before adding a field, setting or item, search `test/` for `Object.keys(` and for an existing id of the same kind, and update what you find. Some live only in `test/e2e/run.mjs`, such as `FOE_KINDS`, the six-pickup check and the modes the matrix plays. The Room tests run on `test/fixtures/fake-game.js`, so a Game method that Room starts calling goes there too.
+- `public/js/net/relays.js` holds the TURN relay that lets players on strict networks connect. Its credentials are meant to be public (a free plan). Don't remove or change it without asking.
+
+## Git, deploys and working alongside Claude Code
+
+- **`main` is the live site.** Every push to `main` deploys `public/` (without `public/dev/`) to GitHub Pages through `.github/workflows/pages.yml`, which runs no tests. Never commit to `main` directly, and merge into it only when the user says so.
+- Use one branch per task, named like `feature/...`, `fix/...` or `docs/...` and started from the latest `main`. Hand finished work back as a branch or a pull request.
+- Before each commit, run `npm test`. For client changes, also run the e2e stages that cover them when Chrome is available, and say which ones you couldn't run.
+- Stage files by name, not with `git add -A`. Switching away from `feature/ios-app` leaves its build output (`www/` and `ios/`) behind as untracked files, and they must never be committed.
+- A commit message starts with one plain sentence in the imperative, like "Add a TURN relay so friends on strict networks can join". After a blank line, a short body says what changed for players, why, and how it was checked.
+- The user also works with Claude Code, which is building the iOS app on the `feature/ios-app` branch. Leave that branch alone unless the user asks. If a task needs files that another unmerged branch changes, say so instead of editing them at the same time; `git diff --stat main...feature/ios-app` shows what the iOS branch touches.
