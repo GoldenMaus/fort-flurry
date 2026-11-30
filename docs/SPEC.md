@@ -369,7 +369,7 @@ Events with a `to` field are private: Room sends them only to that player's conn
 
 **Meta:** `{phase, wave, waveCount, waveName, waveSub, endsAtTick, dayT, blizzard, flakes:{[team]:n}, colonels:[{team,id,hp,mhp,nose}], foesLeft, round, roundWins:{[team]:n},
 boss:{kind,name,hp,mhp}|null, ready:{have,need,ids:[playerId]}, scores:[{id,hits,freezes,thaws,built,flakes}], truce:bool, suddenDeath:bool, next:{foes:[{k,n}],from:[i]}|null,
-cards:{[playerId]:[cardId]}, leaderId:number|null, pultLimit:{[team]:n}, patchesLeft:n}`. `endsAtTick` is number|null (null = no countdown, e.g. Siege FIGHT; then `view.secondsLeft` is null and the
+cards:{[playerId]:[cardId]}, leaderId:number|null, pultLimit:{[team]:n}, patchesLeft:n, speedMul:n}`. `endsAtTick` is number|null (null = no countdown, e.g. Siege FIGHT; then `view.secondsLeft` is null and the
 HUD shows foesLeft). g.meta() floors flakes, rounds dayT to 3 decimals, rounds all hp to integers. `foesLeft = WaveRunner.remaining + live foes`.
 
 **result:** `{mode, winnerTeam:number|null, winners:[playerId], won:bool, summary:string, players:[{id, stats, award:'mitten'|'foreman'|'cocoa'|'iceberg'|null}]}`. Golden Mitten = most hits, Foreman = most

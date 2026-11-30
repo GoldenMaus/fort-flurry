@@ -207,7 +207,9 @@ function runCommand(cmd, args, opts = {}) {
 async function unitStage(st) {
   await st.check('npm test passes completely', async () => {
     const { code, out } = await runCommand('npm', ['test']);
-    const count = (label) => Number(out.match(new RegExp(`ℹ ${label} (\\d+)`))?.[1] ?? -1);
+    // The spec reporter ends with "ℹ pass 676". Node 20 and 22 switch to TAP ("# pass 676") when
+    // output is piped, as it is here, so either form counts.
+    const count = (label) => Number(out.match(new RegExp(`[ℹ#] ${label} (\\d+)`))?.[1] ?? -1);
     expect(code === 0 && count('fail') === 0 && count('cancelled') === 0 && count('pass') > 0, `exit ${code}\n${out.slice(-1500)}`);
     return `${count('pass')} tests pass`;
   });
