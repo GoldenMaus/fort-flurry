@@ -28,7 +28,6 @@ function nameField(ui, id) {
     autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: 'done',
-    'aria-label': 'Nickname',
     placeholder: 'Nickname',
   });
   input.value = ui.prefs.name;
@@ -54,7 +53,9 @@ function nameField(ui, id) {
     },
   });
   const tag = el('div', { class: 'nametag' },
-    el('label', { class: 'nametag-head', for: id, text: 'Hello, my name is' }),
+    // The visible label names the field for screen readers and voice control too, and asks for a
+    // nickname: players should pick a made-up one, not their real name (privacy.html).
+    el('label', { class: 'nametag-head', for: id, text: 'Hello, my nickname is' }),
     el('span', { class: 'nametag-row' }, input, dice));
   return { tag, input };
 }

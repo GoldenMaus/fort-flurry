@@ -605,7 +605,7 @@ kbd { font: inherit; }
 .set-row .switch { justify-self: end; }
 .set-label { font: 800 .98rem/1.15 var(--font-display); }
 .set-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; margin: 14px 0 0; }
-.set-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font: 800 .95rem/1.2 var(--font-display); text-underline-offset: 3px; }
+.set-links a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--ink-2); font: 800 .95rem/1.2 var(--font-display); text-underline-offset: 3px; }
 .howto-tabs { position: sticky; top: 0; z-index: 1; }
 .howto-page { display: grid; gap: 10px; }
 .howto-lead { font-weight: 600; }

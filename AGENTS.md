@@ -105,6 +105,7 @@ Adding a mode, map, structure, card, pickup or foe touches many files, and a mis
 
 ## Git, deploys and working alongside Claude Code
 
+- **Browsers keep each file for 10 minutes** (GitHub Pages' cache), so right after a release a page can load a new module next to an old one. A new import of a name from a file that already exists can then stop the game from starting. Put new names that new code imports in new files (as `public/js/ui/version.js` does), and never remove or rename an export that the released code imports.
 - **`main` is the live site.** Every push to `main` deploys `public/` (without `public/dev/`) to GitHub Pages through `.github/workflows/pages.yml`, which runs no tests. Never commit to `main` directly, and merge into it only when the user says so.
 - Use one branch per task, named like `feature/...`, `fix/...` or `docs/...` and started from the latest `main`. Hand finished work back as a branch or a pull request.
 - Before each commit, run `npm test`. For client changes, also run the e2e stages that cover them when Chrome is available, and say which ones you couldn't run.

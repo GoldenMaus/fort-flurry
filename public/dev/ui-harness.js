@@ -11,7 +11,7 @@ import { createCollisionWorld } from '../shared/physics.js';
 import { Renderer as RealRenderer } from '../js/render/renderer.js';
 import { App } from '../js/main.js';
 import { Emitter } from '../js/ui/dom.js';
-import { VERSION_ERR } from '../js/ui/copy.js';
+import { VERSION_ERR } from '../js/ui/version.js';
 
 const params = new URLSearchParams(location.search);
 const pendingScene = params.get('scene') ?? 'title';

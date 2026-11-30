@@ -8,7 +8,7 @@ import { AudioEngine } from './audio/audio.js';
 import { Input } from './input.js';
 import { UI } from './ui/ui.js';
 import { IN_APP, setPlayState } from './native.js';
-import { VERSION_ERR, versionErrorKey } from './ui/copy.js';
+import { VERSION_ERR, versionErrorKey } from './ui/version.js';
 import { Prefs } from './ui/store.js';
 import { ACTOR, CLOSE, ERR, LOBBY_OP, PHASE } from '../shared/schema.js';
 import { isValidCode, viewerWon } from '../shared/protocol.js';

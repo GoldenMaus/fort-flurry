@@ -41,8 +41,56 @@ test('rude names are caught, disguised or not', () => {
     word.replace('s', '5').replace('i', '1'), word.replace('i', 'iii'), // digits and repeats
     `Mr ${whole}`, `${whole} hat`, `${whole.toUpperCase()}`, whole.replace(/s/g, '$'), // whole words
     unshift('lll'), `Kid ${unshift('ijumfs')}`,
+    `${whole}99`, `${whole[0].toUpperCase()}${whole.slice(1)}1`, // a number on the end
+    // fancy-font capitals pasted from a text generator (mathematical bold)
+    [...word.toUpperCase()].map((c) => String.fromCodePoint(0x1d400 + c.charCodeAt(0) - 65)).join(''),
   ]) {
     assert.equal(isRudeName(name), true, name);
+  }
+});
+
+// A wrongly blocked name renames a real kid "Snowkid" in front of their friends, and the old filter
+// did that to about a third of the Thai names and a seventh of the Japanese names in a 4,273-name
+// test set. Each name here was once caught; keep them all passing.
+test('real names and nicknames that only look rude pass', () => {
+  for (const name of ['Yamashita', 'Kinoshita', 'Matsushita', 'Yoshitaka', 'Hiroshi Tanaka', 'Satoshi Tajiri',
+    'Hitoshi7', 'Harshit', 'Ishita', 'Kshitij', 'Shital', 'Shiting', 'Shittu', 'Shitrit', 'Josh17', 'Crush It',
+    'Sushi Time', 'Fukuda', 'Fukushima', 'Fuka', 'Fu Kai', 'Kung Fu Kid', 'Tofu King', 'Nazir', 'Nazia', 'Nazira',
+    'Nazim', 'Ignazio', 'Ashkenazi', 'Alanazi', 'Tina Zimmerman', 'Pornchai', 'Siriporn', 'Supaporn', 'Poornima',
+    'Sporn', 'Atwater', 'Matt Watson', 'Scott Watanabe', 'Saltwater', 'Fort Watch', 'Slutsky', 'Jonas Lutz',
+    'Bonner', 'Carbonero', 'Turbo Nerd', 'Pennisi', 'Peniston', 'Philip Enis', 'Pierre Tardif', '8BitChamp',
+    'Rabbit Chaser', 'Adil Dogan', 'Mikk Kask', 'Timo Lester', 'Tiit', 'Rappe', 'Aass', 'Ana L', 'Anna L']) {
+    assert.equal(isRudeName(name), false, name);
+  }
+});
+
+test('entries matched as whole words are still caught on their own', () => {
+  for (const shifted of ['tiju', 'gvl', 'obaj', 'qpso', 'uxbu', 'tmvu', 'cpofs', 'qfojt', 'sfubse', 'cjudi', 'ejmep',
+    'lll', 'npmftu']) {
+    const word = unshift(shifted);
+    for (const name of [word, word.toUpperCase(), `Kid ${word}`, `${word} 99`, [...word].join(' '), [...word].join('.')]) {
+      assert.equal(isRudeName(name), true, name);
+    }
+  }
+  assert.equal(isRudeName([...unshift('btt')].join(' ')), true);
+  assert.equal(isRudeName(unshift('tijuifbe')), true);
+});
+
+test('glued, camel-case, wrapped and number forms of whole-word entries are caught', () => {
+  for (const shifted of ['tiju', 'cjudi', 'obaj', 'qpso']) {
+    const word = unshift(shifted);
+    const Word = word[0].toUpperCase() + word.slice(1);
+    for (const name of [`Kid${Word}`, `kid${word}`, `${Word}Lord`, `${word}king`, `Big${Word}`, `xX${Word}Xx`,
+      `xx${word}xx`, `Kid ${[...word].join(' ')}`, `${[...word].join('.')}99`, `${Word}９９`]) {
+      assert.equal(isRudeName(name), true, name);
+    }
+  }
+});
+
+test('names with capitals inside, initials and one-digit spellings of ordinary words pass', () => {
+  for (const name of ['McDonald', 'DeShawn', 'LeBron', 'DiCaprio', 'DeKock', 'DeAnna', 'McKenzie', 'LaToya', 'JoAnn',
+    'DiNazio', 'MacKenzie', 'T J Smith', 'Tit4n', 'Ass4ssin']) {
+    assert.equal(isRudeName(name), false, name);
   }
 });
 

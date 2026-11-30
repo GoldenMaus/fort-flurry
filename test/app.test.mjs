@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, MSG, PROTOCOL_VERSION } from '../public/shared/schema.js';
 import { P2P_ID_PREFIX, ROOM_CODE_ALPHABET, ROOM_CODE_LEN } from '../public/shared/constants.js';
-import { ERROR_ACTION, ERROR_COPY, VERSION_ERR, versionErrorKey } from '../public/js/ui/copy.js';
+import { ERROR_ACTION, ERROR_COPY } from '../public/js/ui/copy.js';
+import { VERSION_ERR, versionErrorKey } from '../public/js/ui/version.js';
 import { IN_APP, TYPED_CHAT, pageUrl, setPlayState } from '../public/js/native.js';
 
 test('a version refusal names the side that has to update', () => {
