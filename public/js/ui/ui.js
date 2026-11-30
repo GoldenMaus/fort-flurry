@@ -1,7 +1,7 @@
 // The interface root. Owns the screens, the dialog stack and the HUD, and turns input events into
 // session commands. It decides nothing about the app's flow: main.js listens for what it emits.
 import { CMD, PHASE } from '../../shared/schema.js';
-import { IN_APP, WEB_HOME } from '../native.js';
+import { IN_APP, TYPED_CHAT, WEB_HOME } from '../native.js';
 import { Emitter, el } from './dom.js';
 import { Prefs } from './store.js';
 import { SCENE_SVG } from './art.js';
@@ -188,6 +188,7 @@ export class UI extends Emitter {
   }
 
   onChat(msg) {
+    if (!TYPED_CHAT) return; // the app shows no typed chat, not even from website players
     this.chatLog.add(msg);
     if (this.current === 'match') this.hud.addChatLine(this.chatLog.lines[this.chatLog.lines.length - 1]);
   }
@@ -224,8 +225,9 @@ export class UI extends Emitter {
   sendEmote(n) { this.session?.cmd(CMD.EMOTE, { n }); }
 
   openChat() {
-    // Solo has nobody to talk to, and a touch match has no keyboard to spare (SPEC 11.1).
-    if (this.roomInfo.solo || this.current !== 'match' || this.input.mode === 'touch') return;
+    // Solo has nobody to talk to, a touch match has no keyboard to spare (SPEC 11.1), and the app
+    // has no typed chat at all.
+    if (!TYPED_CHAT || this.roomInfo.solo || this.current !== 'match' || this.input.mode === 'touch') return;
     this.hud.openChat();
   }
 

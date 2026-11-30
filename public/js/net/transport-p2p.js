@@ -6,6 +6,7 @@ import { MAX_INBOUND_BYTES, MAX_PLAYERS, P2P_ID_PREFIX } from '../../shared/cons
 import { ChunkAssembler, SEND, chunkMessage, makeRoomCode, sendVerdict } from '../../shared/protocol.js';
 import { HostWorker, LOCAL_CONN } from './transport-local.js';
 import { RELAY_ICE_SERVERS } from './relays.js';
+import { IN_APP } from '../native.js';
 
 const PEER_OPEN_TIMEOUT_MS = 10000;
 const CONNECT_DEADLINE_MS = 20000;
@@ -271,7 +272,7 @@ export class P2PHostTransport {
       onError: (reason) => this._localGone(reason),
     });
     // Only now does the room exist, and only now can the code reach anyone.
-    this.host.post({ op: 'init', code });
+    this.host.post({ op: 'init', code, app: IN_APP });
     this.host.post({ op: 'open', id: LOCAL_CONN });
     peer.on('connection', (conn) => this._onConnection(conn));
     peer.on('call', (call) => call.close());

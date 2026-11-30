@@ -8,6 +8,7 @@ import {
   BUILD, DT, INTERP_TICKS, KID, MAX_UNACKED, RECONNECT_GRACE_S, SIM_HZ, SPECIAL, THROW,
 } from '../../shared/constants.js';
 import { decodeInput, decodeSnapshot, encodeInput } from '../../shared/protocol.js';
+import { TYPED_CHAT } from '../native.js';
 import { createCollisionWorld, stepKidMotion } from '../../shared/physics.js';
 import { modsFromCards } from '../../shared/cards.js';
 import { getMap } from '../../shared/maps.js';
@@ -228,6 +229,7 @@ export class Session {
   }
 
   chat(text) {
+    if (!TYPED_CHAT) return; // the App Store app never sends typed chat (privacy.html says so)
     this._sendJson({ t: MSG.CHAT, text });
   }
 
@@ -298,7 +300,9 @@ export class Session {
       t.onmessage = null;
       t.onclose = null;
       t.close();
-      throw { code: err?.code ?? ERR.NET, msg: err?.msg ?? String(err?.message ?? err) };
+      const out = { code: err?.code ?? ERR.NET, msg: err?.msg ?? String(err?.message ?? err) };
+      if (out.code === ERR.BAD_VERSION) Object.assign(out, { hostVersion: err.hostVersion ?? 0, hostApp: err.hostApp === true });
+      throw out;
     } finally {
       for (const timer of timers) this._clock.clearTimeout(timer);
       this._dialing = null;
@@ -521,6 +525,11 @@ export class Session {
 
   _onError(msg) {
     const err = { code: msg.code, msg: msg.msg };
+    if (msg.code === ERR.BAD_VERSION) {
+      // No v means a host from before this field, and that host is always the older side.
+      err.hostVersion = Number.isInteger(msg.v) ? msg.v : 0;
+      err.hostApp = msg.app === true;
+    }
     if (this._hello) this._hello.reject(err);
     else this._emit('error', err);
   }

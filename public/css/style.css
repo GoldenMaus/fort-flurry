@@ -604,6 +604,8 @@ kbd { font: inherit; }
 .set-row { display: grid; grid-template-columns: minmax(110px, 40%) 1fr; align-items: center; gap: 10px; min-height: 44px; }
 .set-row .switch { justify-self: end; }
 .set-label { font: 800 .98rem/1.15 var(--font-display); }
+.set-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; margin: 14px 0 0; }
+.set-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font: 800 .95rem/1.2 var(--font-display); text-underline-offset: 3px; }
 .howto-tabs { position: sticky; top: 0; z-index: 1; }
 .howto-page { display: grid; gap: 10px; }
 .howto-lead { font-weight: 600; }
@@ -992,7 +994,14 @@ kbd { font: inherit; }
   .invite-row { flex-wrap: wrap; }
   .invite-row .btn { flex: 1 1 100%; }
   .invite-link { flex: 1 1 100%; }
-  .lobby-foot { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(90, 100, 190, 0), rgba(90, 100, 190, .95) 34%); }
+  /* The screen's padding is max(14px, safe area) on each side, so the bar reaches out by the same
+     amounts to sit flush with the edges, home indicator included. */
+  .lobby-foot {
+    position: sticky; bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+    margin: 0 calc(-1 * max(14px, env(safe-area-inset-right))) calc(-1 * max(14px, env(safe-area-inset-bottom))) calc(-1 * max(14px, env(safe-area-inset-left)));
+    padding: 10px max(14px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(90, 100, 190, 0), rgba(90, 100, 190, .95) 34%);
+  }
   #btn-start { min-width: 140px; }
   .kid-stage { flex: none; height: 150px; }
   .editor-toggle { display: block; min-height: 44px; border-radius: 12px; background: var(--cream-2); font: 800 1rem/1 var(--font-display); color: var(--ink-2); }
@@ -1043,6 +1052,11 @@ kbd { font: inherit; }
   .cardbox.sheet-open .cards-panel { display: block; }
   .cardbox.sheet-open .cards-pill { display: none; }
   .cards-close { display: block; width: 40px; height: 40px; padding: 11px; color: var(--cream); }
+}
+/* On a near-square upright screen, such as an iPad in portrait, 54% of the height leaves the scene
+   narrower than the screen once it is shifted to --focus; 84vw keeps the right edge covered. */
+@media (max-aspect-ratio: 1/1) {
+  .scene-svg { height: max(54%, 300px, calc(84vw / var(--ui-scale, 1))); }
 }
 
 @media (max-width: 360px) {
@@ -1104,7 +1118,12 @@ kbd { font: inherit; }
   .kid-card-art { height: 64px; }
   .kid-card-art canvas { width: 60px !important; height: 64px !important; }
   .kid-name { font-size: .82rem; }
-  .lobby-foot { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 6px 14px; gap: 8px; background: linear-gradient(180deg, rgba(120, 112, 200, 0), rgba(120, 112, 200, .95) 30%); }
+  .lobby-foot {
+    position: sticky; bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+    margin: 0 calc(-1 * max(14px, env(safe-area-inset-right))) calc(-1 * max(14px, env(safe-area-inset-bottom))) calc(-1 * max(14px, env(safe-area-inset-left)));
+    padding: 6px max(14px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    gap: 8px; background: linear-gradient(180deg, rgba(120, 112, 200, 0), rgba(120, 112, 200, .95) 30%);
+  }
   .lobby-status { font-size: .88rem; }
   #btn-start { min-width: 120px; min-height: 44px; font-size: 1.04rem; }
 

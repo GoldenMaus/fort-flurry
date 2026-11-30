@@ -13,6 +13,7 @@ import {
   DEFAULT_SETTINGS, decodeInput, encodeSnapshot, sanitizeChat, sanitizeLook, sanitizeName,
   sanitizeSettings,
 } from './protocol.js';
+import { isRudeName } from './wordfilter.js';
 import { Game } from './game.js';
 
 const HELLO_TIMEOUT_MS = 5000;
@@ -23,9 +24,16 @@ const MALFORMED_LIMIT = 3;
 const DISCARD_LIMIT = 300;
 const DISCARD_WINDOW_MS = 10000;
 const GRACE_MS = RECONNECT_GRACE_S * 1000;
+// What a room hosted in the iOS app answers to typed chat, once per connection (SPEC 11.5).
+const APP_HOST_NO_CHAT = 'Typed chat is off in this room, because the host plays in the Fort Flurry app. Shouts still work.';
 const MAX_PLAYER_ID = 999;
 const CELL_LIMIT = 4096;
 const FALLBACK_NAME = 'Snowkid';
+// A name as players see it: cleaned, and empty if it has a rude word in it (wordfilter.js).
+const kidName = (raw) => {
+  const name = sanitizeName(raw);
+  return name && !isRudeName(name) ? name : '';
+};
 const LOCAL_CONN = 'local';
 
 const RATE = Object.freeze({
@@ -59,9 +67,13 @@ const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isCell = (v) => Number.isInteger(v) && v >= -CELL_LIMIT && v <= CELL_LIMIT;
 
 export class Room {
-  constructor({ code, solo = false, onEmpty = null, log = null, now, randomHex, GameClass = Game }) {
+  constructor({ code, solo = false, hostApp = false, onEmpty = null, log = null, now, randomHex, GameClass = Game }) {
     this.code = code;
     this.solo = solo;
+    // True when the host plays in the iOS app. A refused joiner reads it to say who must update, and
+    // the room then passes on no typed chat.
+    this.hostApp = hostApp === true;
+    this._toldNoChat = new WeakSet();
     this.onEmpty = onEmpty;
     this.log = log;
     this.now = now;
@@ -260,8 +272,8 @@ export class Room {
     this._ejectConn(c, () => this._sendJson(c, { t: MSG.CLOSED, reason: CLOSE.RATE }), CLOSE.RATE);
   }
 
-  _refuse(c, code, msg) {
-    this._sendJson(c, { t: MSG.ERROR, code, msg });
+  _refuse(c, code, msg, extra = {}) {
+    this._sendJson(c, { ...extra, t: MSG.ERROR, code, msg });
     this._forget(c, code);
   }
 
@@ -290,7 +302,11 @@ export class Room {
   // ---- joining ------------------------------------------------------------------
 
   _onHello(c, msg) {
-    if (msg.v !== PROTOCOL_VERSION) return this._refuse(c, ERR.BAD_VERSION, 'Protocol version mismatch');
+    // The host's own version and platform let the joiner say who must update (SPEC 8.3). Builds from
+    // before these fields ignore them, so they need no PROTOCOL_VERSION raise.
+    if (msg.v !== PROTOCOL_VERSION) {
+      return this._refuse(c, ERR.BAD_VERSION, 'Protocol version mismatch', { v: PROTOCOL_VERSION, app: this.hostApp });
+    }
     const token = typeof msg.token === 'string' ? msg.token : null;
     if (token !== null && this.kickedTokens.has(token)) {
       this._sendJson(c, { t: MSG.KICKED });
@@ -310,7 +326,7 @@ export class Room {
     if (this._humans().length >= MAX_PLAYERS) return this._refuse(c, ERR.ROOM_FULL, 'Room is full');
     if (this.slots.size >= MAX_PLAYERS) this._removeSlot(this._newestBot());
     const slot = this._makeSlot({
-      name: sanitizeName(msg.name) || FALLBACK_NAME,
+      name: kidName(msg.name) || FALLBACK_NAME,
       look: sanitizeLook(msg.look),
       isBot: false,
       token: this.randomHex(16),
@@ -526,8 +542,8 @@ export class Room {
     const slot = c.slot;
     let changed = false;
     if (msg.name !== undefined) {
-      const name = sanitizeName(msg.name);
-      if (name && name !== slot.name) {
+      const name = kidName(msg.name) || FALLBACK_NAME;
+      if (name !== slot.name && sanitizeName(msg.name)) {
         slot.name = name;
         changed = true;
       }
@@ -575,6 +591,14 @@ export class Room {
 
   _onChat(c, msg) {
     if (typeof msg.text !== 'string') return this._malformed(c);
+    // A room hosted in the iOS app passes on no typed chat (SPEC 11.5). The sender hears why, once.
+    if (this.hostApp) {
+      if (!this._toldNoChat.has(c)) {
+        this._toldNoChat.add(c);
+        this._sendJson(c, { t: MSG.CHAT_MSG, id: c.slot.id, name: 'Fort Flurry', text: APP_HOST_NO_CHAT });
+      }
+      return;
+    }
     const text = sanitizeChat(msg.text);
     if (!text) return;
     const line = JSON.stringify({ t: MSG.CHAT_MSG, id: c.slot.id, name: c.slot.name, text });

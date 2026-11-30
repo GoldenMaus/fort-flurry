@@ -11,6 +11,7 @@ import { createCollisionWorld } from '../shared/physics.js';
 import { Renderer as RealRenderer } from '../js/render/renderer.js';
 import { App } from '../js/main.js';
 import { Emitter } from '../js/ui/dom.js';
+import { VERSION_ERR } from '../js/ui/copy.js';
 
 const params = new URLSearchParams(location.search);
 const pendingScene = params.get('scene') ?? 'title';
@@ -513,7 +514,7 @@ const SCENES = {
   },
 };
 
-for (const code of [ERR.NO_ROOM, ERR.ROOM_FULL, ERR.BAD_VERSION, ERR.SERVER_FULL, ERR.TIMEOUT, ERR.NET, ERR.RATE, CLOSE.KICKED, CLOSE.HOST_LEFT, CLOSE.NET_LOST, CLOSE.REPLACED]) {
+for (const code of [ERR.NO_ROOM, ERR.ROOM_FULL, ERR.BAD_VERSION, VERSION_ERR.UPDATE_APP, VERSION_ERR.HOST_APP, VERSION_ERR.HOST_PAGE, ERR.SERVER_FULL, ERR.TIMEOUT, ERR.NET, ERR.RATE, CLOSE.KICKED, CLOSE.HOST_LEFT, CLOSE.NET_LOST, CLOSE.REPLACED]) {
   SCENES[`error-${code}`] = async () => { harness.app.ui.showError(code, 'BCDF', {}); };
 }
 

@@ -41,7 +41,9 @@ Three maps: Maple Court, Wobble Pond and Recess Yard, plus the Corner Lot for Cl
 
 ## iPhone and iPad app
 
-The game can also ship as an iOS app built with Capacitor. The step-by-step guide, from installing Xcode to publishing on the App Store, is in [docs/IOS.md](docs/IOS.md).
+The game can also ship as an iOS app built with Capacitor. The step-by-step guide, from installing Xcode to publishing on the App Store, is in [docs/IOS.md](docs/IOS.md), and the store listing is in [docs/APP_STORE.md](docs/APP_STORE.md). The app keeps to shouts, with no typed chat; app and website players can share rooms.
+
+Help and privacy: [support.html](https://goldenmaus.github.io/fort-flurry/support.html) and [privacy.html](https://goldenmaus.github.io/fort-flurry/privacy.html).
 
 ## Run it yourself
 

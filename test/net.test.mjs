@@ -1002,8 +1002,32 @@ test('an ERROR reply to HELLO rejects start; a bad version carries through', asy
   const started = s.start();
   started.catch(() => {});
   await net.run(100);
-  await assert.rejects(started, (e) => e.code === ERR.BAD_VERSION);
+  await assert.rejects(started, (e) => e.code === ERR.BAD_VERSION && e.hostVersion === PROTOCOL_VERSION && e.hostApp === false);
   assert.deepEqual(heard, []);
+});
+
+// The host answers the client's HELLO with `reply` instead of running a room, standing in for builds
+// that don't exist in this checkout: an older one, or a newer app.
+async function refusedWith(reply) {
+  const net = new Net({ GameClass: FakeGame });
+  net.room.onData = (id) => net.links.find((l) => l.id === id)?.conn.send(JSON.stringify(reply));
+  const started = net.session().start();
+  started.catch(() => {});
+  await net.run(100);
+  return started.then(() => assert.fail('start should have been refused'), (e) => e);
+}
+
+test('a version refusal from a host built before the version field counts as the older side', async () => {
+  const e = await refusedWith({ t: MSG.ERROR, code: ERR.BAD_VERSION, msg: 'Protocol version mismatch' });
+  assert.equal(e.code, ERR.BAD_VERSION);
+  assert.equal(e.hostVersion, 0);
+  assert.equal(e.hostApp, false);
+});
+
+test('a version refusal from a newer host in the app carries its version and platform', async () => {
+  const e = await refusedWith({ t: MSG.ERROR, code: ERR.BAD_VERSION, msg: 'Protocol version mismatch', v: PROTOCOL_VERSION + 1, app: true });
+  assert.equal(e.hostVersion, PROTOCOL_VERSION + 1);
+  assert.equal(e.hostApp, true);
 });
 
 test('a host that never answers HELLO times out instead of hanging', async () => {

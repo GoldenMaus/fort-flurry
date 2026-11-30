@@ -177,7 +177,7 @@ export class Hud {
       on: { click: () => { this.rotateDismissed = true; } },
     },
     el('span', { class: 'rotate-phone', trustedHtml: ICON.phone }),
-    el('span', { text: 'Turn your phone sideways for a better view.' }));
+    el('span', { text: 'Turn your screen sideways for a better view.' }));
 
     const safe = el('div', { class: 'hud-safe' },
       el('div', { class: 'hud-top' }, this.who, this.center, this.rightCol),

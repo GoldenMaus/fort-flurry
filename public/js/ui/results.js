@@ -8,6 +8,7 @@ import { kidCanvas } from './kidview.js';
 import { statRows } from './scoreboard.js';
 import { ChatPanel } from './chat.js';
 import { menuButton } from './title.js';
+import { TYPED_CHAT } from '../native.js';
 
 const MAX_HEROES = 6;
 
@@ -93,8 +94,9 @@ export class ResultsScreen {
       return { id: p.id, name: who?.name ?? '?', team: who?.team, look: who?.look, ...p.stats };
     });
     this.stats.replaceChildren(statRows(rows, session.me, TEAM_MODES.includes(result.mode)));
-    this.chat.root.hidden = !!this.ui.roomInfo.solo;
-    this.grid.classList.toggle('no-chat', !!this.ui.roomInfo.solo);
+    const noChat = !!this.ui.roomInfo.solo || !TYPED_CHAT;
+    this.chat.root.hidden = noChat;
+    this.grid.classList.toggle('no-chat', noChat);
     this.chat.rebuild();
     this.refreshHost();
   }

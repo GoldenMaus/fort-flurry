@@ -1,0 +1,52 @@
+// What lets the iOS app and the website keep playing together across versions, and the app-only
+// switches that must stay off on the website. App players only update through the App Store, so
+// a slip here strands them for days, not minutes (docs/IOS.md).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ERR, MSG, PROTOCOL_VERSION } from '../public/shared/schema.js';
+import { P2P_ID_PREFIX, ROOM_CODE_ALPHABET, ROOM_CODE_LEN } from '../public/shared/constants.js';
+import { ERROR_ACTION, ERROR_COPY, VERSION_ERR, versionErrorKey } from '../public/js/ui/copy.js';
+import { IN_APP, TYPED_CHAT, pageUrl, setPlayState } from '../public/js/native.js';
+
+test('a version refusal names the side that has to update', () => {
+  const host = (hostVersion, hostApp) => ({ hostVersion, hostApp });
+  // The room is newer: a website joiner reloads, an app joiner needs the App Store.
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION + 1, false), false), VERSION_ERR.RELOAD);
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION + 1, true), false), VERSION_ERR.RELOAD);
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION + 1, false), true), VERSION_ERR.UPDATE_APP);
+  // The room is older: the host has to update, in the way that fits where the host plays.
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION - 1, true), false), VERSION_ERR.HOST_APP);
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION - 1, true), true), VERSION_ERR.HOST_APP);
+  assert.equal(versionErrorKey(host(PROTOCOL_VERSION - 1, false), true), VERSION_ERR.HOST_PAGE);
+  // A host built before the version field sends none (0), and is always the older side.
+  assert.equal(versionErrorKey(host(0, false), true), VERSION_ERR.HOST_PAGE);
+  assert.equal(versionErrorKey(undefined, false), VERSION_ERR.HOST_PAGE);
+});
+
+test('every version message has words, and only the website reload offers a button', () => {
+  for (const key of Object.values(VERSION_ERR)) {
+    assert.equal(typeof ERROR_COPY[key]?.('BCDF'), 'string', key);
+  }
+  assert.equal(ERROR_ACTION[VERSION_ERR.RELOAD], 'Reload');
+  for (const key of [VERSION_ERR.UPDATE_APP, VERSION_ERR.HOST_APP, VERSION_ERR.HOST_PAGE]) {
+    assert.equal(ERROR_ACTION[key], undefined, `${key} offers only OK`);
+  }
+});
+
+test('the rendezvous every build shares never changes', () => {
+  // A change to any of these hides rooms from older builds, which then say "Can't find room"
+  // instead of the version message. 'v1' names this scheme, not PROTOCOL_VERSION (SPEC 8.3).
+  assert.equal(P2P_ID_PREFIX, 'fort-flurry-v1-');
+  assert.equal(ROOM_CODE_LEN, 4);
+  assert.equal(ROOM_CODE_ALPHABET, 'BCDFGHJKMNPQRSTVWXZ');
+  assert.equal(MSG.HELLO, 'hello');
+  assert.equal(MSG.ERROR, 'err');
+  assert.equal(ERR.BAD_VERSION, 'badVersion');
+});
+
+test('on the website the app switches stay off', () => {
+  assert.equal(IN_APP, false);
+  assert.equal(TYPED_CHAT, true);
+  assert.equal(pageUrl('privacy.html'), 'privacy.html');
+  assert.doesNotThrow(() => setPlayState(true, true));
+});

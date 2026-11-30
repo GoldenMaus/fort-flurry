@@ -1,13 +1,14 @@
 import UIKit
 import Capacitor
 
-@UIApplicationMain
+@main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // A shake in the middle of a match must not raise iOS's "Undo Typing" alert over the game.
+        application.applicationSupportsShakeToEdit = false
         return true
     }
 

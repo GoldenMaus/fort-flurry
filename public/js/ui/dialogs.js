@@ -1,7 +1,7 @@
 // Everything that sits on top of a screen. The stack owns focus: while any dialog is open the
 // layers behind it are inert, Tab cycles inside the top dialog, and closing hands focus back.
 import { MODE, MODE_NAME } from '../../shared/schema.js';
-import { IN_APP } from '../native.js';
+import { IN_APP, TYPED_CHAT, pageUrl } from '../native.js';
 import { el } from './dom.js';
 import { ICON } from './art.js';
 import { CONTROLS, ERROR_ACTION, ERROR_COPY, MODE_BLURB, PREMISE, ROUND_STEPS } from './copy.js';
@@ -189,7 +189,8 @@ export function menuDialog(ui) {
     },
   });
   items.push(muteBtn);
-  if (document.fullscreenEnabled) {
+  // The app already fills the screen; WebKit's own full-screen layer would only add a browser control.
+  if (document.fullscreenEnabled && !IN_APP) {
     items.push(menuButton(document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen', {
       tone: 'ghost', id: 'btn-fullscreen', on: () => { ui.emit('fullscreen'); close(); },
     }));
@@ -274,6 +275,11 @@ export function settingsDialog(ui) {
         toggle('Mute everything', prefs.muted, (on) => { prefs.muted = on; ui.applyAudio(); }, 'set-mute'),
         el('div', { class: 'set-row' }, el('span', { class: 'set-label', text: 'Graphics' }), quality),
         toggle('Reduce motion', prefs.reduceMotion, (on) => ui.setReduceMotion(on), 'set-motion')),
+      // Apple wants the privacy policy one tap away inside the app. Both pages open outside the game,
+      // so they stay off the in-match Settings, where leaving would stall a host's friends.
+      ui.current === 'match' ? null : el('p', { class: 'set-links' },
+        el('a', { href: pageUrl('support.html'), target: '_blank', rel: 'noopener', id: 'set-help', text: 'Help' }),
+        el('a', { href: pageUrl('privacy.html'), target: '_blank', rel: 'noopener', id: 'set-privacy', text: 'Privacy policy' })),
     ],
     actions: [done],
     onEsc: () => entry.close(),
@@ -295,8 +301,9 @@ function storyPage() {
 function controlsPage(mode) {
   const column = { kbm: 1, pad: 2, touch: 3 };
   const list = el('dl', { class: 'howto-keys' });
+  const rows = TYPED_CHAT ? CONTROLS : CONTROLS.filter((row) => row[0] !== 'Chat');
   const render = (device) => {
-    list.replaceChildren(...CONTROLS.flatMap((row) => [
+    list.replaceChildren(...rows.flatMap((row) => [
       el('dt', { text: row[0] }), el('dd', { text: row[column[device]] }),
     ]));
     for (const b of seg.children) {

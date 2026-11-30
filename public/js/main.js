@@ -7,6 +7,8 @@ import { Renderer } from './render/renderer.js';
 import { AudioEngine } from './audio/audio.js';
 import { Input } from './input.js';
 import { UI } from './ui/ui.js';
+import { IN_APP, setPlayState } from './native.js';
+import { VERSION_ERR, versionErrorKey } from './ui/copy.js';
 import { Prefs } from './ui/store.js';
 import { ACTOR, CLOSE, ERR, LOBBY_OP, PHASE } from '../shared/schema.js';
 import { isValidCode, viewerWon } from '../shared/protocol.js';
@@ -93,6 +95,8 @@ export class App {
         this.fetchLanBase(mode);
         return mode;
       });
+    // A page reloaded after iOS ended its web process starts with the native side as it was left.
+    this.syncPlayState();
     this.routeBoot();
     document.getElementById('boot')?.remove();
     requestAnimationFrame(this.frame);
@@ -189,13 +193,15 @@ export class App {
   }
 
   onConnectFailed(plan, err) {
-    const code = err?.code ?? ERR.NET;
+    let code = err?.code ?? ERR.NET;
+    if (code === ERR.BAD_VERSION) code = versionErrorKey(err, IN_APP);
     if (plan.resume) clearSaved();
     this.showFront(this.front);
     this.ui.showError(code, plan.code, {
       primary: () => {
         if (code === ERR.NO_ROOM) this.showFront({ name: 'join', data: {} });
-        else if (code === ERR.BAD_VERSION) location.reload();
+        // Reloading to the invite card keeps the room code, so joining is one tap on the new build.
+        else if (code === VERSION_ERR.RELOAD) location.replace(plan.code ? `?join=${plan.code}` : location.pathname);
         else if (code === ERR.TIMEOUT) this.connect({ ...plan, resume: false });
       },
     });
@@ -284,6 +290,7 @@ export class App {
     this.state = 'lobby';
     this.matchLive = false;
     this.input.setInMatch(false);
+    this.syncPlayState();
     this.audio.setMusic('menu');
     this.ui.show('lobby');
   }
@@ -297,6 +304,7 @@ export class App {
     const { view } = this.session;
     this.renderer.setMap(view.map);
     this.input.setInMatch(true);
+    this.syncPlayState();
     this.matchLive = true;
     document.activeElement?.blur?.();
     this.ui.show('match');
@@ -317,6 +325,7 @@ export class App {
     const won = viewerWon(result, this.session.me);
     this.state = 'results';
     this.input.setInMatch(false);
+    this.syncPlayState();
     this.audio.setMusic(won ? 'win' : 'lose');
     clearTimeout(this.resultsTimer);
     this.resultsTimer = setTimeout(() => {
@@ -363,6 +372,7 @@ export class App {
     clearSaved();
     this.stripJoin();
     this.input.setInMatch(false);
+    this.syncPlayState();
     this.dropSession();
     this.wakeLock?.release?.().catch?.(() => {});
     this.wakeLock = null;
@@ -408,6 +418,14 @@ export class App {
     window.addEventListener('popstate', () => this.onPopState());
     window.addEventListener('beforeunload', (e) => this.onBeforeUnload(e));
     window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+    // The app's native side sends this when Control Center, a call or Siri takes over (FortFlurryPlugin).
+    window.addEventListener('ffinactive', () => this.pauseSoloInApp());
+  }
+
+  // In the app, a solo match waits behind the Menu when the player leaves or is interrupted, instead of
+  // carrying on the moment they come back. iOS hides the page only when the app goes to the background.
+  pauseSoloInApp() {
+    if (IN_APP && this.plan?.role === 'solo' && this.state === 'match' && !this.ui.menuEntry) this.ui.toggleMenu();
   }
 
   onVisibility() {
@@ -419,6 +437,7 @@ export class App {
     clearInterval(this.backgroundTimer);
     this.backgroundTimer = 0;
     if (hidden) {
+      this.pauseSoloInApp();
       // rAF stops in a hidden tab, but the session still has to answer pings and hold its place.
       this.backgroundTimer = setInterval(() => this.session?.update(BACKGROUND_TICK_MS / 1000), BACKGROUND_TICK_MS);
     } else {
@@ -445,7 +464,14 @@ export class App {
     e.returnValue = '';
   }
 
+  // In the app, keeps the screen on while in a room and quiets the edge gestures during a match.
+  // The website has no native side, so this does nothing there.
+  syncPlayState() {
+    setPlayState(this.inRoom, this.state === 'match');
+  }
+
   async requestWakeLock() {
+    this.syncPlayState();
     if (!this.inRoom) return;
     try {
       this.wakeLock = await navigator.wakeLock?.request('screen');

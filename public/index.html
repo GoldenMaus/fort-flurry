@@ -24,7 +24,13 @@
   <script>
     setTimeout(function () {
       var boot = document.getElementById('boot');
-      if (boot) boot.textContent = 'Fort Flurry needs a newer browser (Safari 16.4, Chrome 111 or Firefox 114).';
+      // Capacitor's bridge is in place before this runs, so the app can be told apart from a browser.
+      var app = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if (boot) {
+        boot.textContent = app
+          ? "Fort Flurry couldn't start. Close it and open it again, and check for a software update in Settings."
+          : 'Fort Flurry needs a newer browser (Safari 16.4, Chrome 111 or Firefox 114).';
+      }
     }, 8000);
   </script>
   <script type="module" src="js/main.js"></script>

@@ -7,5 +7,12 @@
     "contentInset": "never",
     "scrollEnabled": false,
     "backgroundColor": "#4f63ad"
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.0"
+      }
+    }
   }
 }

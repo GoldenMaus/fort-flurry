@@ -13,6 +13,7 @@ import { kidCanvas, paintKid, paintMap } from './kidview.js';
 import { ChatPanel } from './chat.js';
 import { menuButton } from './title.js';
 import { cleanName } from './store.js';
+import { IN_APP, TYPED_CHAT } from '../native.js';
 
 const LOOK_PARTS = [['hat', 'Hat'], ['coat', 'Coat'], ['scarf', 'Scarf'], ['skin', 'Skin']];
 
@@ -141,7 +142,7 @@ export class LobbyScreen {
     this.preview = el('canvas', { class: 'kid-preview', 'aria-hidden': 'true' });
     this.nameInput = el('input', {
       class: 'name-input', id: 'lobby-name', type: 'text', maxlength: String(NAME_MAX), autocomplete: 'off', autocorrect: 'off', spellcheck: 'false',
-      'aria-label': 'Your name',
+      'aria-label': 'Nickname',
     });
     this.nameInput.addEventListener('change', () => this.commitName());
     this.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) this.nameInput.blur(); });
@@ -472,7 +473,7 @@ export class LobbyScreen {
     this.soloTitle.hidden = !solo;
     this.roomBlock.hidden = !!solo;
     this.inviteBlock.hidden = !!solo;
-    this.chat.root.hidden = !!solo;
+    this.chat.root.hidden = !!solo || !TYPED_CHAT;
     this.readyBtn.hidden = !!solo;
 
     const fortwars = TEAM_MODES.includes(state.settings.mode);
@@ -499,7 +500,7 @@ export class LobbyScreen {
     const { p2pHost } = ui.roomInfo;
     let note = '';
     if (ui.session?.netStatus === 'invitesPaused') note = 'Invites paused, reconnecting...';
-    else if (p2pHost && isCoarse()) note = 'Keep this tab open and your screen on.';
+    else if (p2pHost && isCoarse()) note = IN_APP ? 'Keep Fort Flurry open until the game is over.' : 'Keep this tab open and your screen on.';
     if (this.inviteNote.textContent !== note) {
       this.inviteNote.textContent = note;
       this.inviteNote.hidden = !note;

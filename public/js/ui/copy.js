@@ -1,11 +1,28 @@
 // Every player-facing sentence the spec fixes word for word, kept in one place so wording can be
 // checked against docs/SPEC.md section 11 at a glance.
-import { ERR, CLOSE, MODE, DIFFICULTY } from '../../shared/schema.js';
+import { ERR, CLOSE, MODE, DIFFICULTY, PROTOCOL_VERSION } from '../../shared/schema.js';
+
+// A version refusal becomes one of these, by who has the older Fort Flurry (SPEC 11.2). RELOAD is
+// the website joiner who is behind; reloading fetches the new build. App players can only update
+// through the App Store, and a joiner who is ahead can't fix anything themselves.
+export const VERSION_ERR = Object.freeze({
+  RELOAD: ERR.BAD_VERSION, UPDATE_APP: 'updateApp', HOST_APP: 'hostApp', HOST_PAGE: 'hostPage',
+});
+
+// err carries the host's version (0 from a host too old to say, so always the older side) and
+// whether the host plays in the app.
+export function versionErrorKey(err, inApp) {
+  if ((err?.hostVersion ?? 0) > PROTOCOL_VERSION) return inApp ? VERSION_ERR.UPDATE_APP : VERSION_ERR.RELOAD;
+  return err?.hostApp ? VERSION_ERR.HOST_APP : VERSION_ERR.HOST_PAGE;
+}
 
 export const ERROR_COPY = Object.freeze({
   [ERR.NO_ROOM]: (code) => `Can't find room ${code}. Check the code with your friend.`,
   [ERR.ROOM_FULL]: (code) => `Room ${code} is full.`,
   [ERR.BAD_VERSION]: () => 'Fort Flurry was updated. Reload to join.',
+  [VERSION_ERR.UPDATE_APP]: (code) => `Room ${code} is on a newer version of Fort Flurry. Update the app from the App Store to join.`,
+  [VERSION_ERR.HOST_APP]: (code) => `Room ${code} is on an older version of Fort Flurry. Ask the host to update the app, then host a new room.`,
+  [VERSION_ERR.HOST_PAGE]: (code) => `Room ${code} is on an older version of Fort Flurry. Ask the host to reload the page, then host a new room.`,
   [ERR.SERVER_FULL]: () => 'The server is packed. Try again soon.',
   [ERR.TIMEOUT]: (code) => `Couldn't reach room ${code}. The host may be offline, or this network blocks direct connections.`,
   [ERR.NET]: () => "Can't reach the online service. Play Solo still works.",

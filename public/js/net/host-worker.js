@@ -45,6 +45,7 @@ self.onmessage = ({ data: m }) => {
       room = new Room({
         code: m.code,
         solo: !!m.solo,
+        hostApp: m.app === true,
         now: () => performance.now(),
         randomHex,
         log: (...args) => console.warn('[room]', ...args),

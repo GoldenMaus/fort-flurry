@@ -157,9 +157,32 @@ test('a bad protocol version is refused with an error and no slot', () => {
   const { connect, hello, room } = setup();
   const c = connect();
   hello(c, { v: PROTOCOL_VERSION + 1 });
-  assert.equal(c.last(MSG.ERROR).code, ERR.BAD_VERSION);
+  const err = c.last(MSG.ERROR);
+  assert.equal(err.code, ERR.BAD_VERSION);
+  // The host says its own version and platform, so the joiner can tell who must update.
+  assert.equal(err.v, PROTOCOL_VERSION);
+  assert.equal(err.app, false);
   assert.ok(c.closed !== null);
   assert.equal(room.slots.size, 0);
+});
+
+test('a version refusal from a host in the iOS app says so', () => {
+  const { connect, hello } = setup({ hostApp: true });
+  const c = connect();
+  hello(c, { v: PROTOCOL_VERSION - 1 });
+  const err = c.last(MSG.ERROR);
+  assert.equal(err.code, ERR.BAD_VERSION);
+  assert.equal(err.v, PROTOCOL_VERSION);
+  assert.equal(err.app, true);
+});
+
+test('only a version refusal carries the host version', () => {
+  const { connect, room } = setup();
+  const c = connect();
+  room.onData(c.id, 'garbage');
+  const err = c.last(MSG.ERROR);
+  assert.equal(err.code, ERR.BAD_MSG);
+  assert.equal('v' in err || 'app' in err, false);
 });
 
 test('a conn with no HELLO is closed after 5 s, not before', () => {
@@ -217,6 +240,18 @@ test('LOBBY me updates name, look and the ready check mark', () => {
   assert.equal(p.ready, true);
   lobby(a, LOBBY_OP.ME, { name: '   ' });
   assert.equal(a.last(MSG.LOBBY_STATE).players[0].name, 'Bea', 'an empty rename is ignored');
+});
+
+test('a name with a rude word in it becomes Snowkid, on joining and on renaming', () => {
+  // Kept shifted one letter on, like the filter's own word lists (wordfilter.js).
+  const rude = `Big ${'tiju'.replace(/[a-z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 1))}`;
+  const { join, lobby } = setup();
+  const a = join({ name: rude });
+  assert.equal(a.last(MSG.LOBBY_STATE).players[0].name, 'Snowkid');
+  lobby(a, LOBBY_OP.ME, { name: 'Bea' });
+  assert.equal(a.last(MSG.LOBBY_STATE).players[0].name, 'Bea');
+  lobby(a, LOBBY_OP.ME, { name: rude });
+  assert.equal(a.last(MSG.LOBBY_STATE).players[0].name, 'Snowkid');
 });
 
 test('every host-only op is ignored from a non-host', () => {
@@ -866,6 +901,22 @@ test('chat is sanitized and broadcast; empty chat goes nowhere', () => {
   b.clear();
   room.onData(a.id, JSON.stringify({ t: MSG.CHAT, text: '   ' }));
   assert.equal(b.sent.length, 0);
+});
+
+test('a room hosted in the iOS app passes on no typed chat, and tells the sender why once', () => {
+  const { join, room } = setup({ hostApp: true });
+  const a = join({ name: 'Ada' });
+  const b = join();
+  b.clear();
+  room.onData(a.id, JSON.stringify({ t: MSG.CHAT, text: 'hi' }));
+  room.onData(a.id, JSON.stringify({ t: MSG.CHAT, text: 'hello?' }));
+  assert.equal(b.jsons(MSG.CHAT_MSG).length, 0, 'nobody else hears it');
+  const told = a.jsons(MSG.CHAT_MSG);
+  assert.equal(told.length, 1, 'the sender hears why, once');
+  assert.equal(told[0].name, 'Fort Flurry');
+  assert.match(told[0].text, /Typed chat is off/);
+  // Breaking the rule isn't misbehaving: the sender keeps their place.
+  assert.equal(a.closed, null);
 });
 
 test('PING is answered at once with the sim tick', () => {

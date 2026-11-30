@@ -28,8 +28,8 @@ function nameField(ui, id) {
     autocorrect: 'off',
     spellcheck: 'false',
     enterkeyhint: 'done',
-    'aria-label': 'Your name',
-    placeholder: 'Your name',
+    'aria-label': 'Nickname',
+    placeholder: 'Nickname',
   });
   input.value = ui.prefs.name;
   input.addEventListener('input', () => { ui.prefs.name = input.value; });
