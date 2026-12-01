@@ -85,7 +85,7 @@ Answer **No, we do not collect data from this app**. That is accurate because:
 - everything it saves stays on the device;
 - names, kids and shouts go straight from device to device during a match, and nobody keeps them.
 
-The connection services see a device's internet address only while connecting, which Apple doesn't count as collection. The answer has to change if the app ever adds analytics, crash reporting, or a server that keeps logs.
+The connection services see a device's internet address only while connecting, which Apple doesn't count as collection. GitHub sees it too when the app reads its list of services (`net.json`) from the website before it hosts or joins; GitHub keeps such addresses in its own security logs, which the developer can't see. The answer has to change if the app ever adds analytics, crash reporting, or a server that keeps logs.
 
 ## Age rating
 
