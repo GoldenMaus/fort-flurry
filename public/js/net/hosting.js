@@ -53,5 +53,11 @@ export function hostConnect(mode) {
 export function joinConnect(mode, code) {
   const room = String(code).toUpperCase();
   if (mode === 'server') return () => new WsTransport(wsUrl(`room=${room}`));
-  return () => new P2PClientTransport(room);
+  // Session passes the room code back only to rejoin. A room never leaves the broker it was made on,
+  // so a rejoin goes back to the settings this session found it with, whatever net.json says by then.
+  let last = null;
+  return (rejoin) => {
+    last = new P2PClientTransport(room, rejoin ? last?.net ?? null : null);
+    return last;
+  };
 }

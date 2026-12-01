@@ -7,6 +7,7 @@
 import { Session } from './js/net/session.js';
 import { detectMode, hostConnect, joinConnect } from './js/net/hosting.js';
 import { loadPeerJs, setPeerConfigOverride } from './js/net/transport-p2p.js';
+import { loadNetSettings } from './js/net/net-settings.js';
 import { P2P_ID_PREFIX } from './shared/constants.js';
 
 const events = [];
@@ -154,7 +155,10 @@ window.ff = {
 
   async rawConnect(code, options) {
     const { Peer, util } = await loadPeerJs();
-    const peer = new Peer({ debug: 0, config: util.defaultConfig });
+    // On the broker the game uses, the one net.json names, or the raw peer could never find the room.
+    // PeerJS's own ICE servers otherwise, so these tests never take a slot on the game's relay.
+    const { host, port, path, secure, key } = (await loadNetSettings()).broker;
+    const peer = new Peer({ debug: 0, host, port, path, secure, key, config: util.defaultConfig });
     await new Promise((done, fail) => {
       peer.once('open', done);
       peer.once('error', fail);

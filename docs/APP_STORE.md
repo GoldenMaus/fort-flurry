@@ -85,7 +85,7 @@ Answer **No, we do not collect data from this app**. That is accurate because:
 - everything it saves stays on the device;
 - names, kids and shouts go straight from device to device during a match, and nobody keeps them.
 
-The connection services see a device's internet address only while connecting, which Apple doesn't count as collection. GitHub sees it too when the app reads its list of services (`net.json`) from the website before it hosts or joins; GitHub keeps such addresses in its own security logs, which the developer can't see. The answer has to change if the app ever adds analytics, crash reporting, or a server that keeps logs.
+The connection services see a device's internet address so they can connect it. Of them, only PeerJS has code in the app (its client library), and its broker keeps the address, the room code and the connection setup only in memory, until about a minute after the device stops using it (privacy.html). That serves the connection in real time, which Apple doesn't count as collection. GitHub sees the address too when the app reads its list of services (`net.json`) from the website before it hosts or joins, and keeps it in its own security logs. That isn't collection either: no GitHub code is in the app, and the developer can't see those logs. The answer has to change if the app ever adds analytics, crash reporting or a server of the developer's own that keeps logs. That includes a service named in `net.json` that the developer runs or whose logs the developer can see. Apple lets you change these answers at any time without an app update.
 
 ## Age rating
 
@@ -114,6 +114,8 @@ Answer the questionnaire like this. It should come out at **9+**.
 > Fort Flurry needs no account. Play Solo shows the whole game offline: tap Play Solo, then Start.
 >
 > To try online play with one device, tap Host with Friends in the app, then open https://goldenmaus.github.io/fort-flurry/ in Safari on a Mac, choose Join with Code and type the four-letter room code. It also works the other way round. App and website players share rooms.
+>
+> When you host or join, the app reads https://goldenmaus.github.io/fort-flurry/net.json, a small data file that names the connection server and relay. It holds no code and turns nothing on or off.
 >
 > The app has no typed chat: players talk with six fixed shouts. The host can remove any player, and rude names are replaced automatically. The screen stays on while you are in a room.
 >

@@ -1,5 +1,5 @@
 // Proof that P2P works where it has to: real Chrome, a static site with no api/info, and
-// the real PeerJS cloud broker. Not part of `npm test`, because it needs the internet.
+// the broker public/net.json names. Not part of `npm test`, because it needs the internet.
 //   node test/p2p-chrome.mjs [scenario ...]      with no names, runs them all
 import { chromium } from 'playwright-core';
 import { startStatic } from './p2p-static.mjs';

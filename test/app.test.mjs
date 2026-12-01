@@ -3,7 +3,7 @@
 // a slip here strands them for days, not minutes (docs/IOS.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { ERR, MSG, PROTOCOL_VERSION } from '../public/shared/schema.js';
 import { P2P_ID_PREFIX, ROOM_CODE_ALPHABET, ROOM_CODE_LEN } from '../public/shared/constants.js';
 import { ERROR_ACTION, ERROR_COPY } from '../public/js/ui/copy.js';
@@ -62,6 +62,24 @@ test('the online settings file stays where every app looks for it, in the same s
   assert.deepEqual(Object.keys(file.broker).sort(), Object.keys(shape.broker).sort());
   for (const relay of file.relays) {
     assert.ok(Object.keys(relay).every((k) => Object.hasOwn(shape.relays[0], k)), Object.keys(relay).join());
+  }
+});
+
+test('net.json passes the checks of every app build still in use', async () => {
+  // An installed app keeps the checks it shipped with, so loosening one in net-settings.js doesn't
+  // loosen it for that app: a part it rejects quietly falls back to its bundled values, and for the
+  // broker that splits its rooms from everyone else's (SPEC 11.5). One fixture per build, and every
+  // test/fixtures/net-settings-app*.js counts, so adding the file is all a new build needs.
+  const fixtures = new URL('./fixtures/', import.meta.url);
+  const builds = readdirSync(fixtures).filter((name) => /^net-settings-app\d+\.js$/.test(name)).sort();
+  assert.ok(builds.includes('net-settings-app1.js'), builds.join());
+  const file = JSON.parse(readFileSync(new URL('../public/net.json', import.meta.url), 'utf8'));
+  for (const build of builds) {
+    const { parseNetSettings: parse } = await import(new URL(build, fixtures).href);
+    assert.equal(typeof parse, 'function', build);
+    const { settings, ignored } = parse(file);
+    assert.deepEqual(ignored, [], build);
+    assert.ok(settings.broker !== null && settings.relays !== null, `${build} reads both parts from the file`);
   }
 });
 

@@ -29,6 +29,11 @@ export function setPeerConfigOverride(config) {
 }
 
 let peerLib = null;
+// Tests set this to drive the transports with a stand-in for PeerJS. Nothing in the game calls it.
+export function setPeerLibOverride(lib) {
+  peerLib = lib;
+}
+
 export async function loadPeerJs() {
   if (peerLib) return peerLib;
   try {
@@ -73,9 +78,12 @@ function closeWhenFlushed(conn, then) {
 }
 
 export class P2PClientTransport {
-  constructor(code) {
+  // `net` is given only to a rejoin: the settings its room was found with (joinConnect in hosting.js).
+  constructor(code, net = null) {
     this.kind = 'p2p';
     this.code = String(code).toUpperCase();
+    this.net = net;
+    this.rejoin = net !== null;
     this.peer = null;
     this.conn = null;
     this.onmessage = null;
@@ -85,9 +93,20 @@ export class P2PClientTransport {
     this.gone = false;
   }
 
-  async connect() {
-    const [{ Peer, util }, net] = await Promise.all([loadPeerJs(), loadNetSettings()]);
+  // A Join that fails for any reason but a cancel lets the next one read net.json again, in case the
+  // broker it named has died (SPEC 11.5). Not a rejoin: its room is on the broker it was found on,
+  // and only there, whatever net.json says by now.
+  connect() {
+    return this._connect().catch((err) => {
+      if (err?.msg !== 'Closed' && !this.rejoin) loadNetSettings.forget?.();
+      throw err;
+    });
+  }
+
+  async _connect() {
+    const [{ Peer, util }, net] = await Promise.all([loadPeerJs(), this.net ?? loadNetSettings()]);
     if (this.gone) throw { code: ERR.NET, msg: 'Closed' };
+    this.net = net;
     await new Promise((resolve, reject) => {
       let settled = false;
       let deadline = null;
@@ -208,7 +227,15 @@ export class P2PHostTransport {
     this.onPageHide = () => this._pageHide();
   }
 
-  async connect() {
+  // Like a Join, a Host that fails for any reason but a cancel lets the next try read net.json again.
+  connect() {
+    return this._connect().catch((err) => {
+      if (err?.msg !== 'Closed') loadNetSettings.forget?.();
+      throw err;
+    });
+  }
+
+  async _connect() {
     const [lib, net] = await Promise.all([loadPeerJs(), loadNetSettings()]);
     const giveUpAt = performance.now() + CONNECT_DEADLINE_MS;
     for (let i = 0; i < HOST_CODE_TRIES; i++) {

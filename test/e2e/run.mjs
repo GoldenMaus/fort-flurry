@@ -876,9 +876,13 @@ async function p2pStage(st, browser) {
   const site = await startStatic(STATIC_PORT, '', { missing: ['/api/info'] });
   const allow = (m) => (m.location().url.endsWith('/api/info'));
   try {
-    await st.check('the PeerJS cloud broker is reachable from here', async () => {
-      const res = await fetch('https://0.peerjs.com/peerjs/id', { signal: AbortSignal.timeout(8000) }).catch((err) => ({ ok: false, status: err.message }));
-      expect(res.ok, `0.peerjs.com did not answer (${res.status}), so nothing in this stage can work`);
+    await st.check('the PeerJS broker that net.json names is reachable from here', async () => {
+      const { broker } = JSON.parse(readFileSync(join(ROOT, 'public', 'net.json'), 'utf8'));
+      // PeerJS asks for an id at path + key + '/id', adding the slash the path may lack.
+      const path = broker.path.endsWith('/') ? broker.path : `${broker.path}/`;
+      const url = `https://${broker.host}:${broker.port}${path}${broker.key}/id`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) }).catch((err) => ({ ok: false, status: err.message }));
+      expect(res.ok, `${broker.host} did not answer (${res.status}), so nothing in this stage can work`);
     });
     await multiplayer(st, browser, site.url, 'p2p', { p2p: true, allow });
   } finally {
@@ -937,7 +941,14 @@ async function p2pStage(st, browser) {
       const netFile = (m) => m.location().url.split('?')[0].endsWith('/net.json');
       D = await openPage(browser, pages.url, 'noNetFileHost', st.problems, { allow: netFile });
       await D.route('**/net.json', (route) => route.abort('internetdisconnected'));
+      // The shipped file and the bundled values are the same, so the comparison below can't tell a
+      // blocked read from a good one; this count makes sure the read really failed, once.
+      let netFails = 0;
+      D.on('requestfailed', (r) => {
+        if (r.url().split('?')[0].endsWith('/net.json')) netFails += 1;
+      });
       await hostRoom(D);
+      expect(netFails === 1, `net.json failed reads ${netFails}`);
       const fallback = await peerBuiltWith(D);
       expect(fallback.host === shipped.broker.host, `fallback broker host ${fallback.host}`);
       expect(JSON.stringify(fallback.relays) === JSON.stringify(shipped.relays), `fallback relays ${JSON.stringify(fallback.relays)}`);

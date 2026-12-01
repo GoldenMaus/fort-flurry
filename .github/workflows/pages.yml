@@ -21,6 +21,13 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Leave developer test pages out of the site
         run: rm -rf public/dev
+      # Installed apps read net.json from the live site, so a broken one must never deploy. These
+      # two tests need only Node itself and public/, so no npm install.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check net.json against the bundled fallback
+        run: node --test test/net-settings.test.mjs test/app.test.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

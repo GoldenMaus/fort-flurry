@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  BUNDLED_BROKER, BUNDLED_NET, NET_READ_TIMEOUT_MS, makeNetSettingsLoader, netFileUrl, parseNetSettings,
+  BUNDLED_BROKER, BUNDLED_NET, NET_READ_TIMEOUT_MS, loadNetSettings, makeNetSettingsLoader, netFileUrl, parseNetSettings,
 } from '../public/js/net/net-settings.js';
 import { RELAY_ICE_SERVERS } from '../public/js/net/relays.js';
 import { peerOptions } from '../public/js/net/transport-p2p.js';
@@ -13,9 +13,9 @@ import { peerOptions } from '../public/js/net/transport-p2p.js';
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const shipped = () => JSON.parse(readFileSync(new URL('../public/net.json', import.meta.url), 'utf8'));
 
-// A broker and relays that differ from the bundled ones in every field.
+// A broker and relays that differ from the bundled ones in every field but `secure`, which must be true.
 const OTHER = Object.freeze({
-  broker: { host: 'broker.example.org', port: 9000, path: '/meet/', secure: false, key: 'fort' },
+  broker: { host: 'broker.example.org', port: 9000, path: '/meet/', secure: true, key: 'fort' },
   relays: [
     { urls: ['turns:relay.example.org:5349', 'turn:relay.example.org:3478?transport=udp'], username: 'kid', credential: 's3cret' },
     { urls: ['stun:[2001:db8::1]:3478'] },
@@ -74,10 +74,12 @@ test('a broker is taken whole or not at all', () => {
     'port 0': { ...OTHER.broker, port: 0 },
     'a port above 65535': { ...OTHER.broker, port: 70000 },
     'a fractional port': { ...OTHER.broker, port: 443.5 },
+    'a port the browsers block': { ...OTHER.broker, port: 6000 },
     'a path without its leading slash': { ...OTHER.broker, path: 'meet/' },
     'a path with a query': { ...OTHER.broker, path: '/meet?x=1' },
     'secure as text': { ...OTHER.broker, secure: 'true' },
     'no secure': { ...OTHER.broker, secure: undefined },
+    'secure false, which the https site and the app refuse': { ...OTHER.broker, secure: false },
     'an empty key': { ...OTHER.broker, key: '' },
     'a key with a space': { ...OTHER.broker, key: 'fort key' },
     'a key that is not text': { ...OTHER.broker, key: 7 },
@@ -104,8 +106,12 @@ test('the relay list is taken whole or not at all', () => {
     'an uppercase scheme': [{ ...TURN, urls: ['TURN:relay.example.org:3478'] }],
     'a host with a space': [{ ...TURN, urls: ['turn:relay example.org'] }],
     'a port above 65535': [{ ...TURN, urls: ['turn:relay.example.org:70000'] }],
+    'a port the browsers block': [{ ...TURN, urls: ['turn:relay.example.org:6666'] }],
     'an unknown transport': [{ ...TURN, urls: ['turn:relay.example.org:3478?transport=sctp'] }],
     'a transport on a STUN url': [{ urls: ['stun:relay.example.org:3478?transport=udp'] }],
+    'a stuns url, which Safari before iOS 18.4 refuses': [{ urls: ['stuns:relay.example.org:5349'] }],
+    'a credential over 509 bytes': [{ ...TURN, credential: 'c'.repeat(510) }],
+    'a username over 509 bytes in 255 characters': [{ ...TURN, username: '\u00e9'.repeat(255) }],
     'TURN without a username': [{ urls: TURN.urls, credential: 's3cret' }],
     'TURN without a credential': [{ urls: TURN.urls, username: 'kid' }],
     'an empty credential': [{ ...TURN, credential: '' }],
@@ -119,6 +125,13 @@ test('the relay list is taken whole or not at all', () => {
     assert.deepEqual(ignored, ['relays'], why);
     assert.deepEqual(settings.broker, OTHER.broker, `${why}: the broker still comes from the file`);
   }
+});
+
+test('a TURN username and credential may take up to 509 bytes', () => {
+  const relays = [{ ...TURN, username: '\u00e9'.repeat(254) + 'u', credential: 'c'.repeat(509) }];
+  const { settings, ignored } = parseNetSettings({ broker: clone(OTHER.broker), relays });
+  assert.deepEqual(ignored, []);
+  assert.deepEqual(settings.relays, relays);
 });
 
 test('an empty relay list means direct connections only', () => {
@@ -153,27 +166,67 @@ test('a good read is kept for the launch, and calls that overlap share it', asyn
   assert.deepEqual(a, OTHER);
   assert.equal(calls[0].url, 'https://site.example/net.json');
   assert.equal(calls[0].init.cache, 'no-store');
+  // A redirect fails the read, so the file can't be handed to another host.
+  assert.equal(calls[0].init.redirect, 'error');
   assert.ok(calls[0].init.signal instanceof AbortSignal);
   assert.equal(await load(), a);
   assert.equal(calls.length, 1, 'no second read once one worked');
 });
 
-test('a failed read gives the bundled values, and the next call reads again', async () => {
+test('a kept read is dropped by forget(), so the next call reads the file again', async () => {
+  const moved = { ...clone(OTHER), broker: { ...OTHER.broker, host: 'new-broker.example.org' } };
+  const { fn, calls } = fakeFetch([ok(clone(OTHER)), ok(moved)]);
+  const load = makeNetSettingsLoader({ url: 'net.json', fetchFn: fn });
+  assert.deepEqual(await load(), OTHER);
+  load.forget();
+  assert.deepEqual(await load(), moved);
+  assert.equal(calls.length, 2);
+  await load();
+  assert.equal(calls.length, 2, 'the new read is kept in turn');
+});
+
+test('the game\'s own loader reads the website\'s file through fetch, keeps it, and reads again after forget()', async (t) => {
+  // test/transport-p2p.test.mjs checks that the transports call forget() when they should.
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, json: async () => clone(OTHER) }));
+  loadNetSettings.forget();
+  assert.deepEqual(await loadNetSettings(), OTHER);
+  assert.deepEqual(await loadNetSettings(), OTHER);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.equal(fetchMock.mock.calls[0].arguments[0], netFileUrl(false));
+  loadNetSettings.forget();
+  await loadNetSettings();
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test('a failed read gives the bundled values, and the next call reads again', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
   const { fn, calls } = fakeFetch([
     () => Promise.reject(new TypeError('Failed to fetch')),
     () => { throw new TypeError('Failed to fetch'); },
     status(404),
     status(503),
     () => Promise.resolve({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } }),
+    // Safari rejects bad JSON with a DOMException named SyntaxError, not a JavaScript SyntaxError.
+    () => Promise.resolve({
+      ok: true, status: 200, json: async () => { throw new DOMException('The string did not match the expected pattern.', 'SyntaxError'); },
+    }),
     ok([clone(OTHER)]),
+    // A connection that drops while the body arrives is not the file's fault.
+    () => Promise.resolve({ ok: true, status: 200, json: async () => { throw new TypeError('Load failed'); } }),
     ok(clone(OTHER)),
   ]);
   const load = makeNetSettingsLoader({ url: 'net.json', fetchFn: fn });
-  for (let i = 1; i <= 6; i += 1) assert.equal(await load(), BUNDLED_NET, `read ${i}`);
+  for (let i = 1; i <= 8; i += 1) assert.equal(await load(), BUNDLED_NET, `read ${i}`);
   assert.deepEqual(await load(), OTHER);
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 9);
   await load();
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 9);
+  // Being offline or an HTTP error is quiet; a file that arrives but isn't a JSON object says so.
+  assert.deepEqual(warn.mock.calls.map((c) => c.arguments[0]), [
+    'net.json: not a JSON object; this build\'s own values stand in',
+    'net.json: not a JSON object; this build\'s own values stand in',
+    'net.json: not a JSON object; this build\'s own values stand in',
+  ]);
 });
 
 test('a read that hangs gives up after the timeout, even one that ignores the abort', async () => {
@@ -233,9 +286,10 @@ test('PeerJS gets the broker and relays from the settings, after the STUN server
     { urls: 'stun:stun.cloudflare.com:3478' },
     ...OTHER.relays,
   ]);
-  // The bundled values are what the game used before net.json: the PeerJS cloud broker and the
-  // ExpressTURN relay.
+  // The bundled values go in the same way. The first test holds them equal to net.json, so a service
+  // swap changes the file and the bundled values together, never this test.
   const bundled = peerOptions(util, BUNDLED_NET);
-  assert.deepEqual([bundled.host, bundled.port, bundled.path, bundled.secure, bundled.key], ['0.peerjs.com', 443, '/', true, 'peerjs']);
+  const b = BUNDLED_BROKER;
+  assert.deepEqual([bundled.host, bundled.port, bundled.path, bundled.secure, bundled.key], [b.host, b.port, b.path, b.secure, b.key]);
   assert.deepEqual(bundled.config.iceServers.slice(2), [...RELAY_ICE_SERVERS]);
 });

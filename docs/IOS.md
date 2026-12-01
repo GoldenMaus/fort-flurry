@@ -64,7 +64,7 @@ Also try it on an iPad in Split View and Stage Manager, and in the iPhone Duo si
 
 ## Make an App Store build
 
-1. Run the checks and copy the game into the app:
+1. If the checks in `public/js/net/net-settings.js` differ from the newest `test/fixtures/net-settings-app*.js`, copy them into a new fixture with the next number (or into the newest one, if its build never reached the App Store), so the deploy keeps checking `net.json` against what this build accepts. Then run the checks and copy the game into the app:
 
 ```bash
 npm test
@@ -83,16 +83,18 @@ npm run ios:sync
    - **Internal testing**: add yourself (and anyone on your App Store Connect team). The build is ready to install in a few minutes.
    - **External testing**, for friends: make a group, fill in Test Information (what to test, and a feedback email), and add the build. Apple reviews the first build for external testing, usually within a day. Then invite friends by email or share a public link. Builds expire after 90 days.
    - Before submitting, play a room between the app and the website.
+   - Before submitting, check that the app reads the website's `net.json`. Run the app from Xcode in the Simulator, open Safari › **Develop** › your Simulator › Fort Flurry (turn on **Show features for web developers** in Safari's Advanced settings if there is no Develop menu), and tap Host. The Network tab should show `GET https://goldenmaus.github.io/fort-flurry/net.json` with status 200 and no OPTIONS request, and the Console no `net.json` warning.
 8. Add the build to the version, fill in **App Review Information** from APP_STORE.md, and **Submit for Review**.
 
 ## Updating the app
 
-Change the game, run the checks, `npm run ios:sync`, raise the build number, archive and upload. Raise the version too when players will notice the change.
+Change the game, freeze any changed `net.json` checks in a fixture (step 1 above), run the checks, `npm run ios:sync`, raise the build number, archive and upload. Raise the version too when players will notice the change.
 
 The website updates within a minute of a push to `main`. The app waits for review, usually a day or two, and then for each player to update. So the two can run different builds for days, and they can only play together while they agree on everything both sides run:
 
 - `PROTOCOL_VERSION` in `public/shared/schema.js`;
-- the shared files that both host and players run: `schema.js`, `constants.js`, `protocol.js`, `physics.js`, `maps.js` and `cards.js`.
+- the shared files that both host and players run: `schema.js`, `constants.js`, `protocol.js`, `physics.js`, `maps.js` and `cards.js`;
+- the PeerJS broker: the one `public/net.json` names, or the bundled one on a device that can't read it.
 
 A change to any of those is a change for app players too, even without a version raise. It is safest to ship it in an app update at the same time as on the website.
 
@@ -103,9 +105,11 @@ A change to any of those is a change for app players too, even without a version
 3. Merge into `main` and press **Release** within the same hour.
 4. Anyone who hasn't updated yet gets a message that names the side that has to update (SPEC 11.2).
 
-Never change the room code format or the `P2P_ID_PREFIX`, or older builds can't find any room at all. Never move or rename `public/net.json` or its keys either, or older builds lose their way to the online services. `test/app.test.mjs` pins them.
+Never change the room code format or the `P2P_ID_PREFIX`, or older builds can't find any room at all. Never move or rename `public/net.json` or its keys either, or older builds lose their way to the online services. `test/app.test.mjs` pins them. Never rename or delete the GoldenMaus GitHub account while any app build is installed: someone else could claim the name and serve `net.json` to every installed app. Never rename or transfer the fort-flurry repository either: GitHub doesn't redirect a project site, so the apps' `net.json`, invites and Help and Privacy links would point at a missing page. And give no custom domain to the site, nor to a GoldenMaus user site (a `GoldenMaus/goldenmaus.github.io` repository), whose domain GitHub uses for every project site of the account: GitHub would then redirect the old address, and the apps refuse a redirect, so they would lose `net.json` and stay on their bundled values.
 
-**When an online service moves or shuts down:** the PeerJS broker and the TURN relay are named in `public/net.json`, and every build reads that file from the website when it hosts or joins, installed apps included. So a dead service is swapped on the website alone: change the file, change the same values in its bundled fallback (`public/js/net/relays.js`, or `BUNDLED_BROKER` in `public/js/net/net-settings.js`; `npm test` checks the two match), update the services list in `public/privacy.html`, and merge into `main`. App players pick it up at the first Host or Join after the app next starts, with no App Store update. The fallback only reaches them with the next app update; it is what a device uses when it can't read the file. Such a device stays on its bundled broker, so switch brokers once the old one is gone: while it still answers, rooms split between the two.
+**When an online service moves or shuts down:** the PeerJS broker and the TURN relay are named in `public/net.json`, and every build reads that file from the website when it hosts or joins, installed apps included. So a dead service is swapped on the website alone: change the file, change the same values in its bundled fallback (`public/js/net/relays.js`, or `BUNDLED_BROKER` in `public/js/net/net-settings.js`; `npm test` checks the two match), update the services list in `public/privacy.html` (if the new service is one you run, or one whose logs you can see, also change the short version there, which says you run no servers, and change the App Privacy answers in App Store Connect before you merge; Apple lets you change those without an app update, see APP_STORE.md), and merge into `main`. The deploy checks the file first and stops if it's broken. App players pick it up with no App Store update: at their first Host or Join after the app starts or, if they have already read the file, once one of their Hosts or Joins fails (a dead broker fails once, then the next try reads the file). A rejoin during a match always goes back to the broker its room is on. The fallback only reaches them with the next app update; it is what a device uses when it can't read the file. The file only ever names services: never put code, feature switches or player-facing text in it (App Store guidelines 2.5.2 and 2.5.19).
+
+Moving the broker splits rooms between the new broker and every device still on the old one: one that can't read the file (on its bundled broker), and one that read the file before the change (it keeps that read until one of its Hosts or Joins fails, or the app restarts). A joiner on the other broker sees "Can't find room", not a version message. So switch brokers only once the old one is gone.
 
 ## The app icon
 
