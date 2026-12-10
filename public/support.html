@@ -29,6 +29,13 @@
 <body>
   <main>
     <p class="back"><a href="./">← Back to Fort Flurry</a></p>
+    <script>
+      // Opened from the iOS app (it adds ?app): the way back is the app, not the website game.
+      if (new URLSearchParams(location.search).has('app')) {
+        document.querySelector('.back').textContent = 'To keep playing, go back to the Fort Flurry app.';
+        document.addEventListener('DOMContentLoaded', () => { document.querySelector('a[href="privacy.html"]').href = 'privacy.html?app'; });
+      }
+    </script>
     <h1>Help</h1>
 
     <h2>Play with friends</h2>
@@ -39,6 +46,7 @@
     </ol>
     <p>On a copy of Fort Flurry at another address, such as one someone runs on their own computer, friends join at that copy's address instead.</p>
     <p>The host's device runs the match for everyone, so the host keeps Fort Flurry open, with the screen on, until the game is over.</p>
+    <p>If someone joins who shouldn't, the host can press <b>Lock room</b> in the lobby, so no one new can join, then remove them with the ✕ on their card. Players already in the room who lose their connection can still get back in for about a minute.</p>
 
     <h2>If you can't connect</h2>
     <ul>

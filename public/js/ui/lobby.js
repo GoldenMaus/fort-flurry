@@ -82,11 +82,16 @@ export class LobbyScreen {
     this.codeTiles = el('div', { class: 'room-code', id: 'room-code', 'aria-label': 'Room code' });
     this.linkField = el('input', { class: 'invite-link', id: 'invite-link', type: 'text', readonly: true, 'aria-label': 'Invite link' });
     this.copyBtn = menuButton('Copy Invite Link', { tone: 'mustard', iconName: 'link', id: 'btn-copy-invite', on: () => this.copyInvite() });
+    // The host's answer to a player who rejoins after a kick: while locked, no one new gets in.
+    this.lockBtn = menuButton('Lock room', {
+      iconName: 'lock', id: 'btn-lock-room', on: () => this.ui.session?.lobbyOp(LOBBY_OP.LOCK, { on: !this.state?.locked }),
+    });
+    this.lockBtn.classList.add('lock-btn');
     this.inviteNote = el('p', { class: 'invite-note', hidden: true });
     this.roomBlock = el('div', { class: 'room-block' },
       el('div', { class: 'room-label', text: 'Room code' }), this.codeTiles);
     this.inviteBlock = el('div', { class: 'invite-block' },
-      el('div', { class: 'invite-row' }, this.copyBtn, this.linkField), this.inviteNote);
+      el('div', { class: 'invite-row' }, this.copyBtn, this.lockBtn, this.linkField), this.inviteNote);
     this.soloTitle = el('h2', { class: 'lobby-solo-title', text: 'Pick your game', hidden: true });
     this.head = el('header', { class: 'lobby-head' },
       menuButton('Leave', { tone: 'ghost', iconName: 'back', id: 'btn-lobby-leave', on: () => ui.confirmLeave() }),
@@ -473,6 +478,7 @@ export class LobbyScreen {
     this.soloTitle.hidden = !solo;
     this.roomBlock.hidden = !!solo;
     this.inviteBlock.hidden = !!solo;
+    this.renderLock(state.hostId === ui.session.me);
     this.chat.root.hidden = !!solo || !TYPED_CHAT;
     this.readyBtn.hidden = !!solo;
 
@@ -494,6 +500,18 @@ export class LobbyScreen {
     this.paintEditor();
   }
 
+  renderLock(isHost) {
+    const locked = !!this.state.locked;
+    // A room.js from before LOCK (still cached for up to 10 minutes after a release) sends no `locked`
+    // and counts LOCK as a malformed message: three strikes on a P2P host's own conn would end the room.
+    this.lockBtn.hidden = !isHost || typeof this.state.locked !== 'boolean';
+    if (this.lockBtn.dataset.locked === String(locked)) return;
+    this.lockBtn.dataset.locked = String(locked);
+    this.lockBtn.classList.toggle('on', locked);
+    this.lockBtn.querySelector('.btn-ico').innerHTML = locked ? ICON.unlock : ICON.lock;
+    this.lockBtn.querySelector('.btn-label').textContent = locked ? 'Unlock room' : 'Lock room';
+  }
+
   // Polled because session.netStatus changes without an event of its own.
   renderNote() {
     const { ui } = this;
@@ -501,6 +519,7 @@ export class LobbyScreen {
     let note = '';
     if (ui.session?.netStatus === 'invitesPaused') note = 'Invites paused, reconnecting...';
     else if (p2pHost && isCoarse()) note = IN_APP ? 'Keep Fort Flurry open until the game is over.' : 'Keep this tab open and your screen on.';
+    if (this.state?.locked) note = `Room locked: no one new can join.${note ? ` ${note}` : ''}`;
     if (this.inviteNote.textContent !== note) {
       this.inviteNote.textContent = note;
       this.inviteNote.hidden = !note;

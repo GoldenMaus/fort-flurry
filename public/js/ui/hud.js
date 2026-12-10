@@ -11,6 +11,7 @@ import { DENY_COPY } from './copy.js';
 import { Scoreboard } from './scoreboard.js';
 import { CardPanel } from './cardpanel.js';
 import { TipEngine } from './tips.js';
+import { IN_APP } from '../native.js';
 
 const TOOLS = [STRUCT.WALL, STRUCT.ICEWALL, STRUCT.DECOY, STRUCT.PULT, STRUCT.SLICK, STRUCT.COCOA, 'demolish'];
 const UNLIMITED_SHARE = 65535;
@@ -350,7 +351,8 @@ export class Hud {
 
     const hiccup = session.connected === false && !session.reconnecting;
     m.show(this.hiccup, hiccup);
-    const rotate = this.ui.input.mode === 'touch' && window.innerHeight > window.innerWidth;
+    // The app turns an iPhone sideways for a match itself, and an iPad plays fine upright (SPEC 11.5).
+    const rotate = !IN_APP && this.ui.input.mode === 'touch' && window.innerHeight > window.innerWidth;
     m.show(this.rotate, rotate && !this.rotateDismissed);
 
     if (now >= this.slowAt) {

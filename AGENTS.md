@@ -36,9 +36,9 @@ Run chosen stages with `node test/e2e/run.mjs <stage ...>`, picked by what you t
 | `server`, `p2p` | The same multiplayer script (joining, chat, reloads, Face-Off and Free-for-All). `server` runs it through `npm start`; `p2p` runs it over P2P from a sub-path, the way GitHub Pages serves the site, checks that `net.json` picks the broker and relays, and needs the internet for the PeerJS broker. |
 | `matrix` | Every mode except Classic, on every map, with bots. |
 | `bosses` | Both bosses, on every map. |
-| `endings` | Losing, a dropped connection coming back, kicks, and Face-Off results. |
+| `endings` | Losing, a dropped connection coming back, kicks and the room lock, and Face-Off results. |
 | `world` | Every pickup, every action by hand, every foe kind, and Endless. |
-| `layout` | Phone, touch, gamepad, small laptop and 4K, resizing mid-match, and the dev pages. |
+| `layout` | Phone, touch, gamepad, a tablet in portrait, small laptop and 4K, resizing mid-match, and the dev pages. |
 
 - No stage plays Classic. Check Classic changes by hand, as well as with `test/classic.test.mjs`.
 - Any console error, uncaught page error or HTTP response of 400 or more fails the check that saw it (`openPage` in `test/e2e/lib.mjs`). Don't call `console.error` on a normal path, and don't request files that don't exist.

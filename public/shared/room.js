@@ -86,6 +86,7 @@ export class Room {
     this.conns = new Map();
     this.slots = new Map();
     this.kickedTokens = new Set();
+    this.locked = false; // LOBBY_OP.LOCK: no one new joins; players who dropped out still come back
     this.game = null;
     this.seed = null;
     this.resultSent = false;
@@ -323,6 +324,7 @@ export class Room {
   }
 
   _join(c, msg) {
+    if (this.locked) return this._refuse(c, ERR.ROOM_LOCKED, 'Room is locked');
     if (this._humans().length >= MAX_PLAYERS) return this._refuse(c, ERR.ROOM_FULL, 'Room is full');
     if (this.slots.size >= MAX_PLAYERS) this._removeSlot(this._newestBot());
     const slot = this._makeSlot({
@@ -530,6 +532,11 @@ export class Room {
         this._removeSlot(bot);
         return this._broadcastLobby();
       }
+      case LOBBY_OP.LOCK:
+        if (typeof msg.on !== 'boolean') return this._malformed(c);
+        if (!host || !inLobby || msg.on === this.locked) return undefined;
+        this.locked = msg.on;
+        return this._broadcastLobby();
       case LOBBY_OP.RETURN:
         if (host && this.game && this.game.isOver()) this._returnToLobby();
         return undefined;
@@ -797,6 +804,7 @@ export class Room {
       code: this.code,
       hostId: this.hostId,
       state: this.state,
+      locked: this.locked,
       settings: this.settings,
       players: this._players(),
     });

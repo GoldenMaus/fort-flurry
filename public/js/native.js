@@ -11,7 +11,8 @@ export const WEB_HOME = 'https://goldenmaus.github.io/fort-flurry/';
 export const TYPED_CHAT = !IN_APP;
 
 // The help and privacy pages live on the website, and the app opens them there, in the browser.
-export const pageUrl = (file) => (IN_APP ? WEB_HOME + file : file);
+// ?app tells the page it came from the app, so it points back to the app instead of the website game.
+export const pageUrl = (file) => (IN_APP ? `${WEB_HOME}${file}?app` : file);
 
 // Calls a native plugin through the bridge Capacitor injects into the page. Without a bundler the
 // game can't import @capacitor/core, so there is no registerPlugin here, only nativePromise. A

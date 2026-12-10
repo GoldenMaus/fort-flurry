@@ -889,6 +889,47 @@ test('the host cannot kick themselves', () => {
   assert.equal(a.closed, null);
 });
 
+// ---- lock -----------------------------------------------------------------------------------
+
+test('a locked room turns away new players, a kicked one included, but lets a dropped player back in', () => {
+  const { join, lobby, connect, hello, room } = setup();
+  const a = join();
+  join();
+  const c = join();
+  const cToken = c.last(MSG.WELCOME).token;
+  assert.equal(a.last(MSG.LOBBY_STATE).locked, false);
+  lobby(a, LOBBY_OP.KICK, { id: 2 });
+  lobby(a, LOBBY_OP.LOCK, { on: true });
+  assert.equal(a.last(MSG.LOBBY_STATE).locked, true);
+  assert.equal(c.last(MSG.LOBBY_STATE).locked, true);
+  // A kicked player's Join with Code carries no token, so only the lock keeps them out.
+  const rejoin = connect();
+  hello(rejoin);
+  assert.deepEqual(rejoin.kinds(), [MSG.ERROR]);
+  assert.equal(rejoin.last(MSG.ERROR).code, ERR.ROOM_LOCKED);
+  assert.notEqual(rejoin.closed, null);
+  assert.deepEqual([...room.slots.keys()], [1, 3]);
+  room.dropConn(c.id);
+  const back = connect();
+  hello(back, { token: cToken });
+  assert.equal(back.last(MSG.WELCOME).you, 3);
+  lobby(a, LOBBY_OP.LOCK, { on: false });
+  assert.equal(a.last(MSG.LOBBY_STATE).locked, false);
+  assert.ok(join().kinds().includes(MSG.WELCOME));
+});
+
+test('only the host locks the room, and only in the lobby', () => {
+  const { join, lobby, room } = setup();
+  join();
+  const b = join();
+  lobby(b, LOBBY_OP.LOCK, { on: true });
+  assert.equal(room.locked, false);
+  assert.equal(b.closed, null);
+  const m = startedMatch(2);
+  m.lobby(m.conns[0], LOBBY_OP.LOCK, { on: true });
+  assert.equal(m.room.locked, false);
+});
+
 // ---- chat and ping --------------------------------------------------------------------------
 
 test('chat is sanitized and broadcast; empty chat goes nowhere', () => {
@@ -1044,6 +1085,8 @@ const MALFORMED = [
   JSON.stringify({ t: MSG.LOBBY, op: LOBBY_OP.KICK, id: 'x' }),
   JSON.stringify({ t: MSG.LOBBY, op: LOBBY_OP.DEL_BOT }),
   JSON.stringify({ t: MSG.LOBBY, op: LOBBY_OP.ADD_BOT, team: 'x' }),
+  JSON.stringify({ t: MSG.LOBBY, op: LOBBY_OP.LOCK }),
+  JSON.stringify({ t: MSG.LOBBY, op: LOBBY_OP.LOCK, on: 'yes' }),
   JSON.stringify({ t: MSG.CMD }),
   JSON.stringify({ t: MSG.CMD, c: 'explode' }),
   JSON.stringify({ t: MSG.CMD, c: CMD.BUILD, k: 'x', cx: 1, cy: 1 }),

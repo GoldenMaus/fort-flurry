@@ -111,6 +111,7 @@ export const LOBBY_OP = Object.freeze({
   ADD_BOT: 'addBot',    // host only: {team?}
   DEL_BOT: 'delBot',    // host only: {id}
   RETURN: 'return',     // host only: go back to the lobby after a match
+  LOCK: 'lock',         // host only: {on}; a locked room lets no one new join
 });
 
 export const EMOTES = Object.freeze(['Help!', 'Nice shot!', 'Build here!', 'Over here!', 'Thanks!', 'Ha ha!']);
@@ -118,6 +119,7 @@ export const EMOTES = Object.freeze(['Help!', 'Nice shot!', 'Build here!', 'Over
 export const ERR = Object.freeze({
   NO_ROOM: 'noRoom', ROOM_FULL: 'roomFull', BAD_VERSION: 'badVersion', IN_PROGRESS: 'inProgress', // IN_PROGRESS is reserved, never sent
   RATE: 'rate', BAD_MSG: 'badMsg', SERVER_FULL: 'serverFull', TIMEOUT: 'timeout', NET: 'net',
+  ROOM_LOCKED: 'roomLocked',
 });
 
 // Session 'closed' reasons.

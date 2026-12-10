@@ -1240,9 +1240,10 @@ async function endingsStage(st, browser) {
       }
     });
 
-    await st.check('a kicked friend is told so, and the crew shrinks', async () => {
+    await st.check('a kicked friend is told so, the crew shrinks, and a locked room keeps them out', async () => {
       const A = await openPage(browser, base, 'kickA', st.problems);
       let B;
+      let C;
       try {
         const code = await hostRoom(A);
         B = await openPage(browser, `${base}?join=${code}`, 'kickB', st.problems);
@@ -1251,9 +1252,37 @@ async function endingsStage(st, browser) {
         await A.click('.kid-remove');
         await until('the kick dialog', 5000, async () => (await B.evaluate(() => document.querySelector('#error-text')?.textContent ?? '')).includes('The host removed you'));
         await until('the crew to shrink', 3000, () => sameRoster([A], 1));
+        // Joining again by code carries no token, so only the lock keeps the kicked friend out.
+        const lockLabel = () => A.evaluate(() => document.querySelector('#btn-lock-room .btn-label')?.textContent);
+        await A.click('#btn-lock-room');
+        await until('the room to lock', 3000, async () => (await lockLabel()) === 'Unlock room');
+        // The host's invite row (Copy, Unlock room, link) stays on screen down to SPEC's smallest landscape size.
+        for (const [width, height] of [[640, 300], [800, 600]]) {
+          await A.setViewportSize({ width, height });
+          await wait(300);
+          const past = await A.evaluate(() => {
+            const screen = document.querySelector('.screen-lobby');
+            const edge = screen.getBoundingClientRect().right - parseFloat(getComputedStyle(screen).paddingRight);
+            return Math.max(...['#btn-lock-room', '#invite-link', '.invite-row'].map((q) => document.querySelector(q).getBoundingClientRect().right)) - edge;
+          });
+          expect(past <= 1, `invite row ${Math.round(past)} px past the edge at ${width}x${height}`);
+        }
+        await A.setViewportSize({ width: 1280, height: 720 });
+        C = await openPage(browser, `${base}?join=${code}`, 'kickC', st.problems);
+        await until('the invite card', 6000, () => C.isVisible('#btn-invite-join'));
+        await C.click('#btn-invite-join');
+        await until('the locked dialog', 20000, async () => (await C.evaluate(() => document.querySelector('#error-text')?.textContent ?? '')).includes(`Room ${code} is locked`));
+        expect(await sameRoster([A], 1), 'a locked room let someone in');
+        await A.click('#btn-lock-room');
+        await until('the room to unlock', 3000, async () => (await lockLabel()) === 'Lock room');
+        await closePage(C);
+        C = await openPage(browser, `${base}?join=${code}`, 'kickC2', st.problems);
+        await joinByInvite(C, code);
+        await until('the friend back in', 5000, () => sameRoster([A, C], 2));
       } finally {
         await closePage(A);
         if (B) await closePage(B);
+        if (C) await closePage(C);
       }
     });
 
@@ -1855,8 +1884,43 @@ async function layoutStage(st, browser) {
     }));
     await st.check('touch twin-stick walks, throws, cancels and builds in a real match', () => touchCheck(st, browser, site.url));
     await st.check('a gamepad walks, throws, builds and readies up in a real match', () => padCheck(st, browser, site.url));
+    await st.check('tablet in portrait: Dress up keeps small swatches and whole hats', async () => {
+      const page = await openPage(browser, site.url, 'tablet-portrait', st.problems, { viewport: { width: 820, height: 1180 }, dpr: 2, context: phone });
+      try {
+        await goSolo(page);
+        await page.click('.editor-toggle');
+        await wait(400);
+        await shot(page, 'layout-tablet-portrait-dressup');
+        const sizes = await page.evaluate(() => [...document.querySelectorAll('.look-opt')]
+          .map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [Math.round(r.width), Math.round(r.height)]));
+        expect(sizes.length >= 20 && sizes.every(([w, h]) => w <= 48 && h <= 48), `swatches ${JSON.stringify(sizes)}`);
+        const over = await sideOverflow(page);
+        expect(over.length === 0, `off screen: ${over.join('; ')}`);
+        return `${sizes.length} swatches, none over 48 px`;
+      } finally {
+        await closePage(page);
+      }
+    });
     await st.check('small laptop', () => layoutRun(st, browser, site.url, 'laptop', { viewport: { width: 1024, height: 640 } }));
     await st.check('4K desktop', () => layoutRun(st, browser, site.url, '4k', { viewport: { width: 3840, height: 2160 } }));
+    await st.check('the help and privacy pages load clean, opened from the website and from the app', async () => {
+      for (const path of ['support.html', 'support.html?app', 'privacy.html', 'privacy.html?app']) {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const page = await context.newPage();
+        page.on('pageerror', (e) => st.problems.add(`${path} pageerror: ${e.message}`));
+        page.on('console', (m) => { if (m.type() === 'error') st.problems.add(`${path} console.error: ${m.text()}`); });
+        await page.goto(`${site.url}${path}`, { waitUntil: 'load' });
+        const fromApp = path.endsWith('?app');
+        const back = await page.evaluate(() => document.querySelector('.back')?.textContent ?? '');
+        expect(back.includes('go back to the Fort Flurry app') === fromApp, `${path}: back line "${back}"`);
+        if (path === 'support.html?app') {
+          const href = await page.evaluate(() => document.querySelector('a[href^="privacy.html"]')?.getAttribute('href'));
+          expect(href === 'privacy.html?app', `${path}: privacy link ${href}`);
+        }
+        await context.close();
+      }
+      return 'support.html and privacy.html, with and without ?app';
+    });
     await st.check('the dev pages load clean', async () => {
       for (const name of ['render-gallery', 'sprites-gallery', 'audio-board', 'ui-harness']) {
         const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });

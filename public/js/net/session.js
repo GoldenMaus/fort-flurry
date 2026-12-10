@@ -396,7 +396,7 @@ export class Session {
           this._finish(CLOSE.KICKED);
           return;
         }
-        if (err.code === ERR.ROOM_FULL || err.code === ERR.BAD_VERSION) {
+        if (err.code === ERR.ROOM_FULL || err.code === ERR.ROOM_LOCKED || err.code === ERR.BAD_VERSION) {
           this._finish(CLOSE.NET_LOST);
           return;
         }

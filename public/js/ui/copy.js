@@ -6,6 +6,7 @@ import { VERSION_ERR } from './version.js';
 export const ERROR_COPY = Object.freeze({
   [ERR.NO_ROOM]: (code) => `Can't find room ${code}. Check the code with your friend.`,
   [ERR.ROOM_FULL]: (code) => `Room ${code} is full.`,
+  [ERR.ROOM_LOCKED]: (code) => `Room ${code} is locked. Ask the host to unlock it.`,
   [ERR.BAD_VERSION]: () => 'Fort Flurry was updated. Reload to join.',
   [VERSION_ERR.UPDATE_APP]: (code) => `Room ${code} is on a newer version of Fort Flurry. Update the app from the App Store to join.`,
   [VERSION_ERR.HOST_APP]: (code) => `Room ${code} is on an older version of Fort Flurry. Ask the host to update the app, then host a new room.`,

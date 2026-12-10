@@ -124,6 +124,7 @@ function baseLobby(over = {}) {
     code: 'BCDF',
     hostId: 1,
     state: 'lobby',
+    locked: false,
     settings: { mode: MODE.SIEGE, mapId: 'court', difficulty: 'normal', waveCount: 10 },
     players: CREW.map((p) => ({ ...p })),
     ...over,
